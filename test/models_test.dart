@@ -666,6 +666,7 @@ void main() {
       'ROOM_REORDER': ('room_reorder_event', []),
       'USER_ACTIVITY_UPDATE': ('user_activity_update_event', []),
       'TEAM_INVITE_CREATE': ('team_invite_create_event', []),
+      'TEAM_UPDATE': ('team', []),
       'VOICE_VIDEO_REFUSED': ('voice_video_refused_event', []),
       'STORAGE_TRANSFER_UPDATE': ('storage_transfer_update_event', []),
       'NOTIFICATION_SETTINGS_UPDATE': (
@@ -738,6 +739,7 @@ void main() {
           'team_invite_create_event',
           TeamInviteCreatedEvent
         ),
+        'TEAM_UPDATE': ('team', TeamUpdatedEvent),
         'VOICE_VIDEO_REFUSED': (
           'voice_video_refused_event',
           VoiceVideoRefusedPayloadEvent

@@ -76,6 +76,8 @@ mixin GatewayEvents {
       onEvent.whereType<UserActivityUpdatedEvent>();
   Stream<TeamInviteCreatedEvent> get onTeamInviteCreate =>
       onEvent.whereType<TeamInviteCreatedEvent>();
+  Stream<TeamUpdatedEvent> get onTeamUpdate =>
+      onEvent.whereType<TeamUpdatedEvent>();
   Stream<StorageTransferUpdatedEvent> get onStorageTransferUpdate =>
       onEvent.whereType<StorageTransferUpdatedEvent>();
 

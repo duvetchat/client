@@ -182,6 +182,17 @@ mixin RestMethods {
     await request('DELETE', '/api/spaces/$spaceId', 'delete space');
   }
 
+  /// Hands the space on to [userId], one of its members who is a person,
+  /// which only its owner may do (anyone else gets a 403). The owner stays a
+  /// member with their roles. Its members get SPACE_UPDATE with the new owner.
+  Future<GatewaySpace> transferSpaceOwnership(
+      String spaceId, String userId) async {
+    final response = await request(
+        'PUT', '/api/spaces/$spaceId/owner', 'transfer space ownership',
+        json: {'user_id': userId});
+    return GatewaySpace.fromJson(_decodeMap(response));
+  }
+
   /// A page of the space's members, by their highest role and then their ID;
   /// the next page starts after the last one's ID and [SpaceMemberWithUser.maxPos].
   Future<List<SpaceMemberWithUser>> getSpaceMembers(String spaceId,
@@ -1459,6 +1470,16 @@ mixin RestMethods {
 
   Future<void> deleteTeam(String teamId) async {
     await request('DELETE', '/api/users/@me/teams/$teamId', 'delete team');
+  }
+
+  /// Hands the team on to [userId], one of its members with a verified email,
+  /// which only its owner may do. The new owner becomes an admin, and the old
+  /// one stays one. Its members get TEAM_UPDATE.
+  Future<Team> transferTeamOwnership(String teamId, String userId) async {
+    final response = await request('PUT', '/api/users/@me/teams/$teamId/owner',
+        'transfer team ownership',
+        json: {'user_id': userId});
+    return Team.fromJson(_decodeMap(response));
   }
 
   Future<List<TeamMember>> listTeamMembers(String teamId) async {

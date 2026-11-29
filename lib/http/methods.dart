@@ -1290,6 +1290,41 @@ mixin RestMethods {
     return UserMeResult.fromJson(_decodeMap(response));
   }
 
+  /// Deletes the user's account, at once and for good. [password] is the
+  /// account's (a wrong one is a 400, 10 tries a day), and [statements] a leave
+  /// statement for each group whose conversation has an MLS group, signed by
+  /// the session's device, which must be on the account's device list (a 403
+  /// otherwise). An account that owns Spaces or Teams gets a
+  /// [DuvetAccountOwnsPlacesException], one missing statements a
+  /// [DuvetStatementsNeededException], and one whose statement a group refused
+  /// a [DuvetLeaveRefusedException]: nothing is deleted then. A person's call
+  /// only: a bot gets a 403.
+  Future<void> deleteAccount(String password,
+      {List<AccountLeaveStatement> statements = const []}) async {
+    const action = 'delete account';
+    try {
+      await request('DELETE', '/api/users/@me', action, json: {
+        'password': password,
+        'statements': [
+          for (final s in statements)
+            {'conversation_id': s.conversationId, 'statement': s.statement}
+        ],
+      });
+    } on DuvetAuthException catch (e) {
+      // A group that holds no leaf of the session's device is a 403 naming it.
+      if (_jsonObject(e.body ?? '')
+          case {'conversation_id': final String conversationId}) {
+        throw DuvetLeaveRefusedException(
+            action: action,
+            statusCode: e.statusCode,
+            body: e.body,
+            retryAfter: e.retryAfter,
+            conversationId: conversationId);
+      }
+      rethrow;
+    }
+  }
+
   /// Chooses the user's status: [UserStatus.online] or [UserStatus.dnd] (do
   /// not disturb), which the people they share a space with see while they're
   /// connected; every session of theirs gets it as USER_STATUS_UPDATE.
@@ -1959,6 +1994,34 @@ DuvetApiException _refusal(http.Response response, String action) {
           body: body,
           retryAfter: retryAfter,
           code: code),
+    // A deletion's: Go writes an empty list as null.
+    (409, {'spaces': final Object? spaces, 'teams': final Object? teams}) =>
+      DuvetAccountOwnsPlacesException(
+          action: action,
+          statusCode: status,
+          reasonPhrase: reason,
+          body: body,
+          retryAfter: retryAfter,
+          spaces: _ownedPlaces(spaces),
+          teams: _ownedPlaces(teams)),
+    (409, {'conversations': final Object? conversations}) =>
+      DuvetStatementsNeededException(
+          action: action,
+          statusCode: status,
+          reasonPhrase: reason,
+          body: body,
+          retryAfter: retryAfter,
+          conversations: [
+            if (conversations is List) ...conversations.whereType<String>()
+          ]),
+    (400, {'conversation_id': final String conversationId}) =>
+      DuvetLeaveRefusedException(
+          action: action,
+          statusCode: status,
+          reasonPhrase: reason,
+          body: body,
+          retryAfter: retryAfter,
+          conversationId: conversationId),
     _ => DuvetApiException(
         action: action,
         statusCode: status,
@@ -1969,6 +2032,14 @@ DuvetApiException _refusal(http.Response response, String action) {
 }
 
 /// [body] as a JSON object, or null when it isn't one.
+/// The Spaces or Teams a deletion's 409 lists, each an `{id, name}`.
+List<OwnedPlace> _ownedPlaces(Object? places) => [
+      if (places is List)
+        for (final p in places)
+          if (p case {'id': final String id, 'name': final String name})
+            OwnedPlace(id: id, name: name)
+    ];
+
 Map<String, dynamic>? _jsonObject(String body) {
   try {
     final decoded = jsonDecode(body);

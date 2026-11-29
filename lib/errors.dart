@@ -173,6 +173,61 @@ class DuvetCommitRefusedException extends DuvetApiException {
       required this.code});
 }
 
+/// A Space or a Team a [DuvetAccountOwnsPlacesException] names.
+class OwnedPlace {
+  final String id;
+  final String name;
+
+  const OwnedPlace({required this.id, required this.name});
+}
+
+/// The API's 409 to `deleteAccount` while the account owns [spaces] or
+/// [teams]: each is to hand on (`transferSpaceOwnership`,
+/// `transferTeamOwnership`) or delete first.
+class DuvetAccountOwnsPlacesException extends DuvetApiException {
+  final List<OwnedPlace> spaces;
+  final List<OwnedPlace> teams;
+
+  const DuvetAccountOwnsPlacesException(
+      {required super.action,
+      required super.statusCode,
+      super.reasonPhrase,
+      super.body,
+      super.retryAfter,
+      required this.spaces,
+      required this.teams});
+}
+
+/// The API's 409 to `deleteAccount` without the leave statement of groups
+/// whose conversation has an MLS group: those [conversations], whose
+/// statements the session's device signs before it tries again.
+class DuvetStatementsNeededException extends DuvetApiException {
+  final List<String> conversations;
+
+  const DuvetStatementsNeededException(
+      {required super.action,
+      required super.statusCode,
+      super.reasonPhrase,
+      super.body,
+      super.retryAfter,
+      required this.conversations});
+}
+
+/// The API's answer to `deleteAccount` when a group refused its leave
+/// statement (400), or holds no leaf of the session's device (403): that
+/// [conversationId]. Nothing was deleted.
+class DuvetLeaveRefusedException extends DuvetApiException {
+  final String conversationId;
+
+  const DuvetLeaveRefusedException(
+      {required super.action,
+      required super.statusCode,
+      super.reasonPhrase,
+      super.body,
+      super.retryAfter,
+      required this.conversationId});
+}
+
 /// Thrown by `E2eApi` when the API took a request, with a 2xx, but its answer
 /// doesn't read: what the request asked for was done (a commit taken, a
 /// device list or a message kept), and only its answer is lost, unlike a

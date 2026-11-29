@@ -26,6 +26,20 @@
   - TEAM_UPDATE (`TeamUpdatedEvent`, a `Team`), with `onTeamUpdate` on
     `GatewayEvents`: a team as it is after a change, which a transfer sends to
     every session of the team's members.
+- **Deleting the account** (duvetchat/api#315), which the API has since
+  duvetchat/api#323: `deleteAccount(password, statements: …)`
+  (`DELETE /api/users/@me`) deletes it at once and for good. Each
+  `AccountLeaveStatement` is a group's conversation and its leave statement,
+  signed by the session's device, for every group whose conversation has an
+  MLS group; the session's device must be on the account's list (a 403
+  otherwise), and a wrong password is a 400. Its refusals, after which nothing
+  is deleted:
+  - `DuvetAccountOwnsPlacesException` (409): the Spaces and Teams the account
+    owns (`OwnedPlace`s), to hand on or delete first;
+  - `DuvetStatementsNeededException` (409): the conversations still missing a
+    statement;
+  - `DuvetLeaveRefusedException` (400, or 403 for a group that holds no leaf
+    of the device): the conversation whose group refused its statement.
 
 ## 3.0.0 – 2026-11-28
 

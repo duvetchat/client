@@ -956,6 +956,36 @@ void main() {
     });
   });
 
+  group('voice moderation', () {
+    test('setMemberVoice sends what is given, a disconnect as a null room',
+        () async {
+      // The member the API answers, as SPACE_MEMBER_UPDATE carries it too.
+      final member = jsonDecode(
+          File('test/fixtures/space_member_update_event.full.json')
+              .readAsStringSync()) as Map<String, dynamic>;
+      final c = _client((_) => member);
+      final muted = await c.api.setMemberVoice('s1', 'mem1', muted: true);
+      await c.api.setMemberVoice('s1', 'mem1', deafened: false);
+      await c.api.setMemberVoice('s1', 'mem1', muted: true, roomId: 'r2');
+      await c.api.setMemberVoice('s1', 'mem1', disconnect: true);
+      expect(c.sent.map((s) => '${s.method} ${s.path}'),
+          List.filled(4, 'PATCH /api/spaces/s1/members/mem1/voice'));
+      // Left out, the room stays: no move.
+      expect(c.sent[0].json, {'muted': true});
+      expect(c.sent[1].json, {'deafened': false});
+      expect(c.sent[2].json, {'muted': true, 'room_id': 'r2'});
+      expect(c.sent[3].json, {'room_id': null});
+      expect((muted.id, muted.voiceMuted, muted.voiceDeafened),
+          (member['id'], true, true));
+
+      // A move and a disconnect at once: nothing is sent.
+      await expectLater(
+          c.api.setMemberVoice('s1', 'mem1', roomId: 'r2', disconnect: true),
+          throwsArgumentError);
+      expect(c.sent, hasLength(4));
+    });
+  });
+
   group('ownership transfers', () {
     test('transferSpaceOwnership puts the new owner and answers the space',
         () async {

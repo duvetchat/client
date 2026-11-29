@@ -265,6 +265,42 @@ mixin RestMethods {
     return _decodeList(response, SpaceBan.fromJson);
   }
 
+  // Voice moderation
+
+  /// Mutes, deafens, moves or disconnects a member in the space's voice rooms:
+  /// [memberId] is their member ID, as [getSpaceMembers] gives it. Answers the
+  /// member as the request leaves them.
+  ///
+  /// [muted] and [deafened] (needs Mute Members) set a moderator's mute and
+  /// deafen, which hold in every voice room of the space until someone lifts
+  /// them; the space's members get SPACE_MEMBER_UPDATE. [roomId] (needs Move
+  /// Members) moves them to that voice room of the space, which both of you
+  /// can join, and their session gets VOICE_MOVE; [disconnect] takes them out
+  /// of voice instead, with VOICE_SESSION_REPLACED (`"disconnected"`). Only
+  /// the arguments given are sent, at least one of them (a 400 otherwise),
+  /// and [roomId] with [disconnect] is an [ArgumentError], with nothing sent.
+  /// A move or a disconnect of a member who isn't in voice does nothing.
+  /// Nobody acts on the space's owner or themselves, and anyone but the owner
+  /// only on a member whose highest role is below their own (a 403).
+  Future<GatewayMember> setMemberVoice(String spaceId, String memberId,
+      {bool? muted,
+      bool? deafened,
+      String? roomId,
+      bool disconnect = false}) async {
+    if (roomId != null && disconnect) {
+      throw ArgumentError('a member is moved to roomId or disconnected');
+    }
+    final response = await request('PATCH',
+        '/api/spaces/$spaceId/members/$memberId/voice', 'set member voice',
+        json: {
+          if (muted != null) 'muted': muted,
+          if (deafened != null) 'deafened': deafened,
+          // null disconnects them; left out, they stay where they are.
+          if (roomId != null || disconnect) 'room_id': roomId,
+        });
+    return GatewayMember.fromJson(_decodeMap(response));
+  }
+
   /// Updates the space. A new [banner] or [icon], or [removeBanner] or
   /// [removeIcon], sends a multipart form, whose progress [onProgress] gets:
   /// the bytes sent so far, and their total. Anything else goes as JSON.

@@ -1,5 +1,12 @@
 ## Unreleased
 
+### Breaking changes
+
+- Two events join the sealed `GatewayEventPayload`: `SpaceMemberUpdatedEvent`
+  and `VoiceMovedEvent` (see "Added"). A `switch` over it without a default
+  case has to handle them, and they no longer come as `UnknownEvent`s: code
+  that read them by `type` and `rawData` has to match their own types.
+
 ### Added
 
 - **A user's custom status** (duvetchat/client#65), which the API has since
@@ -15,6 +22,33 @@
     given, and an empty one clears it. The API refuses a longer text, one with
     a line break or another control character inside it, and an emoji that's
     neither, or a custom one of a space the user isn't in, with a 400.
+- **Voice moderation** (duvetchat/client#66), which the API has since
+  duvetchat/api#442 and the gateway since duvetchat/gateway#175.
+  - `setMemberVoice(spaceId, memberId, muted:, deafened:, roomId:,
+    disconnect:)` (`PATCH /api/spaces/:spaceId/members/:memberId/voice`, by
+    the member's ID) mutes and deafens a member in every voice room of the
+    space (Mute Members, `1 << 21`), or moves them to another of its voice
+    rooms or disconnects them from voice (Move Members, `1 << 22`), and
+    answers the `GatewayMember`. Only what's given is sent: a `roomId` moves
+    them, `disconnect` sends a null room, and both at once are an
+    `ArgumentError`. Nobody acts on the space's owner or on themselves, and
+    anyone but the owner only on a member whose highest role is below their
+    own (a 403).
+  - A moderator's mute and deafen, which the user's own VOICE_SYNC doesn't
+    lift: `voiceMuted` and `voiceDeafened` on `GatewayMember` (and so on
+    `SpaceMemberWithUser`), the user IDs of the members muted and deafened on
+    `GatewaySpaceCreatePayload`, and `serverMuted` and `serverDeafened` on
+    `GatewayVoiceState`, `VoiceStateEvent` and `VoiceParticipant`, which
+    `VoiceStates` keeps. `muted` and `deafened` still say what everyone sees.
+    Each reads as none from a server from before voice moderation.
+  - SPACE_MEMBER_UPDATE (`SpaceMemberUpdatedEvent`, a `GatewayMember`), with
+    `onSpaceMemberUpdate`: the member after a moderator's mute or deafen,
+    which the space's members get.
+  - VOICE_MOVE (`VoiceMovedEvent`, a `VoiceMoveEvent` with `fromRoomId` and
+    `roomId`), with `onVoiceMove` on `GatewayEvents` and `WebRTCController`:
+    the moved user's session leaves `fromRoomId`'s voice and joins `roomId`
+    with a VOICE_JOIN. A disconnect is VOICE_SESSION_REPLACED with the reason
+    `"disconnected"`.
 
 ### Fixed
 

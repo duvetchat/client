@@ -89,6 +89,8 @@ mixin GatewayEvents {
       onEvent.whereType<SpaceMemberAddedEvent>();
   Stream<SpaceMemberRemovedEvent> get onSpaceMemberRemove =>
       onEvent.whereType<SpaceMemberRemovedEvent>();
+  Stream<SpaceMemberUpdatedEvent> get onSpaceMemberUpdate =>
+      onEvent.whereType<SpaceMemberUpdatedEvent>();
   Stream<SpaceBanAddedEvent> get onSpaceBanAdd =>
       onEvent.whereType<SpaceBanAddedEvent>();
   Stream<SpaceBanRemovedEvent> get onSpaceBanRemove =>
@@ -192,6 +194,8 @@ mixin GatewayEvents {
       onEvent.whereType<VoiceJoinedPayloadEvent>();
   Stream<VoiceSessionReplacedPayloadEvent> get onVoiceSessionReplaced =>
       onEvent.whereType<VoiceSessionReplacedPayloadEvent>();
+  Stream<VoiceMovedEvent> get onVoiceMove =>
+      onEvent.whereType<VoiceMovedEvent>();
   Stream<VoiceVideoRefusedPayloadEvent> get onVoiceVideoRefused =>
       onEvent.whereType<VoiceVideoRefusedPayloadEvent>();
 

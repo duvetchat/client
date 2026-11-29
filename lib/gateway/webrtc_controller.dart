@@ -27,6 +27,12 @@ class VoiceParticipant {
   /// Whose screen share they're watching, by user ID: none when nobody's.
   final List<String> watching;
 
+  /// A moderator muted or deafened them in the space's voice rooms, which
+  /// their own VOICE_SYNC doesn't lift: [muted] and [deafened] are true
+  /// meanwhile. Never in a call.
+  final bool serverMuted;
+  final bool serverDeafened;
+
   const VoiceParticipant({
     required this.userId,
     required this.roomId,
@@ -36,12 +42,15 @@ class VoiceParticipant {
     this.camera = false,
     this.version = 0,
     this.watching = const [],
+    this.serverMuted = false,
+    this.serverDeafened = false,
   });
 
   @override
   String toString() => 'VoiceParticipant(userId=$userId, roomId=$roomId, '
       'muted=$muted, deafened=$deafened, screenSharing=$screenSharing, '
-      'camera=$camera, version=$version, watching=$watching)';
+      'camera=$camera, version=$version, watching=$watching, '
+      'serverMuted=$serverMuted, serverDeafened=$serverDeafened)';
 }
 
 /// Who's in voice in every room and call a session knows of, kept as the
@@ -94,6 +103,8 @@ class VoiceStates {
         camera: s.camera,
         version: s.version,
         watching: s.watching,
+        serverMuted: s.serverMuted,
+        serverDeafened: s.serverDeafened,
       ));
     }
   }
@@ -141,6 +152,8 @@ class VoiceStates {
         camera: e.camera,
         version: e.version,
         watching: e.watching,
+        serverMuted: e.serverMuted,
+        serverDeafened: e.serverDeafened,
       );
     } else {
       final room = _rooms[e.roomId];
@@ -240,9 +253,13 @@ class WebRTCController {
       _manager.onRenegotiateAnswer;
 
   /// This session's voice in a room or call ended: another device took it,
-  /// or the user lost access.
+  /// the user lost access, or a moderator disconnected them.
   Stream<VoiceSessionReplacedPayloadEvent> get onVoiceSessionReplaced =>
       _manager.onVoiceSessionReplaced;
+
+  /// A moderator moved the user to another voice room of the space: leave
+  /// the old room's connection and [joinVoice] the new one.
+  Stream<VoiceMovedEvent> get onVoiceMove => _manager.onVoiceMove;
 
   /// The gateway refused or stopped this session's camera or screen: turn it
   /// off, and say why.

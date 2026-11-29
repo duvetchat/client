@@ -46,6 +46,8 @@ class SpaceMemberWithUser extends GatewayMember {
     required super.createdAt,
     required super.updatedAt,
     super.deletedAt,
+    super.voiceMuted,
+    super.voiceDeafened,
     required this.user,
     this.maxPos,
   });

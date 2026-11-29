@@ -57,6 +57,8 @@ GatewaySpaceCreatePayload _space(
             'camera': s.camera,
             'version': s.version,
             'watching': s.watching,
+            'server_muted': s.serverMuted,
+            'server_deafened': s.serverDeafened,
           },
       ],
     })) as Map<String, dynamic>);
@@ -250,6 +252,32 @@ void main() {
         'leo': ['ana'],
         'ana': isEmpty,
       });
+    });
+
+    test('a state keeps a moderator\'s mute and deafen', () {
+      final states = VoiceStates()
+        ..apply(const VoiceStateEvent(
+            roomId: 'r1',
+            userId: 'maya',
+            joined: true,
+            muted: true,
+            version: 1,
+            serverMuted: true));
+      final muted = states.participantsIn('r1').single;
+      expect((muted.muted, muted.serverMuted, muted.serverDeafened),
+          (true, true, false));
+      states.space(_space([
+        'r1'
+      ], [
+        const GatewayVoiceState(
+            roomId: 'r1',
+            userId: 'maya',
+            version: 2,
+            deafened: true,
+            serverDeafened: true),
+      ]));
+      final deafened = states.participantsIn('r1').single;
+      expect((deafened.serverMuted, deafened.serverDeafened), (false, true));
     });
 
     test('a forgotten room is empty', () {
@@ -509,6 +537,17 @@ void main() {
       final e = await refused;
       expect((e.data.roomId, e.data.kind, e.data.reason, e.data.limit),
           ('r1', 'camera', 'limit', 8));
+    });
+
+    test('passes on a moderator\'s move to another voice room', () async {
+      final ready = manager.ready;
+      await manager.connectAll();
+      await ready;
+
+      final moved = rtc.onVoiceMove.first;
+      gateway.push('VOICE_MOVE', {'from_room_id': 'r1', 'room_id': 'r2'});
+      final e = await moved;
+      expect((e.data.fromRoomId, e.data.roomId), ('r1', 'r2'));
     });
 
     test('a new socket has a new number, and gets READY', () async {

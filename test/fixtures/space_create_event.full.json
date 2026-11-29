@@ -61,6 +61,12 @@
     ]
   },
   "owner_id": "s-string",
+  "voice_muted": [
+    "s-string"
+  ],
+  "voice_deafened": [
+    "s-string"
+  ],
   "voice_states": [
     {
       "room_id": "11020202-0202-7002-8002-020202020202",
@@ -72,7 +78,9 @@
       "version": 2,
       "watching": [
         "12020202-0202-7002-8002-020202020202"
-      ]
+      ],
+      "server_muted": true,
+      "server_deafened": true
     }
   ],
   "activities": {

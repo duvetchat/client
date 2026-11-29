@@ -398,6 +398,17 @@ class BucketPayload {
       };
 }
 
+/// A group's leave statement in an account's deletion (`deleteAccount`): its
+/// conversation, and the statement, signed by the session's device, in
+/// standard base64, as `E2eApi.leave` takes one.
+class AccountLeaveStatement {
+  final String conversationId;
+  final String statement;
+
+  const AccountLeaveStatement(
+      {required this.conversationId, required this.statement});
+}
+
 // ---------------------------------------------------------------------------
 // Developer: teams, applications, bots
 // ---------------------------------------------------------------------------

@@ -1012,6 +1012,90 @@ void main() {
     });
   });
 
+  group('deleting the account', () {
+    test('deleteAccount deletes @me with the password and each statement',
+        () async {
+      final c = _client((_) => http.Response('', 204));
+      await c.api.deleteAccount('pw', statements: const [
+        AccountLeaveStatement(conversationId: 'c1', statement: 'AAEC'),
+      ]);
+      await c.api.deleteAccount('pw');
+      expect((c.sent[0].method, c.sent[0].path), ('DELETE', '/api/users/@me'));
+      expect(c.sent[0].json, {
+        'password': 'pw',
+        'statements': [
+          {'conversation_id': 'c1', 'statement': 'AAEC'}
+        ],
+      });
+      expect(c.sent[1].json, {'password': 'pw', 'statements': []});
+    });
+
+    test('owned Spaces and Teams are a DuvetAccountOwnsPlacesException',
+        () async {
+      for (final (body, spaces, teams) in [
+        (
+          '{"error":"transfer or delete them first","spaces":[{"id":"s1","name":"S"}],"teams":[{"id":"t1","name":"T"}]}',
+          [('s1', 'S')],
+          [('t1', 'T')],
+        ),
+        // Go writes an empty list as null.
+        (
+          '{"error":"transfer or delete them first","spaces":[{"id":"s1","name":"S"}],"teams":null}',
+          [('s1', 'S')],
+          <(String, String)>[],
+        ),
+      ]) {
+        final c = _client((_) => http.Response(body, 409));
+        await expectLater(
+            c.api.deleteAccount('pw'),
+            throwsA(isA<DuvetAccountOwnsPlacesException>()
+                .having((e) => [for (final p in e.spaces) (p.id, p.name)],
+                    'spaces', spaces)
+                .having((e) => [for (final p in e.teams) (p.id, p.name)],
+                    'teams', teams)));
+      }
+    });
+
+    test('missing statements are a DuvetStatementsNeededException', () async {
+      final c = _client((_) => http.Response(
+          '{"error":"sign a leave statement for each of these groups with this session\'s device","conversations":["c1","c2"]}',
+          409));
+      await expectLater(
+          c.api.deleteAccount('pw'),
+          throwsA(isA<DuvetStatementsNeededException>()
+              .having((e) => e.conversations, 'conversations', ['c1', 'c2'])));
+    });
+
+    test('a refused statement names its group, as a 400 or a 403', () async {
+      for (final status in [400, 403]) {
+        final c = _client((_) => http.Response(
+            '{"error":"leave statement refused","conversation_id":"c1"}',
+            status));
+        await expectLater(
+            c.api.deleteAccount('pw'),
+            throwsA(isA<DuvetLeaveRefusedException>()
+                .having((e) => (e.statusCode, e.conversationId),
+                    'statusCode and conversationId', (status, 'c1'))));
+      }
+    });
+
+    test('a wrong password and an unlisted device stay as they were',
+        () async {
+      final c = _client((r) => r.path == '/api/users/@me'
+          ? http.Response('{"error":"invalid password"}', 400)
+          : null);
+      await expectLater(
+          c.api.deleteAccount('pw'),
+          throwsA(isA<DuvetApiException>()
+              .having((e) => e.runtimeType, 'type', DuvetApiException)
+              .having((e) => e.statusCode, 'statusCode', 400)));
+      final d = _client((_) => http.Response(
+          '{"error":"this device isn\'t on your device list"}', 403));
+      await expectLater(
+          d.api.deleteAccount('pw'), throwsA(isA<DuvetAuthException>()));
+    });
+  });
+
   group('push registration', () {
     test('setPushRegistration puts the phone\'s FID', () async {
       final c = _client((_) => http.Response('', 204));

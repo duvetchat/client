@@ -1,3 +1,32 @@
+## Unreleased
+
+### Breaking changes
+
+- An event joins the sealed `GatewayEventPayload`: `TeamUpdatedEvent` (see
+  "Added"). A `switch` over it without a default case has to handle it, and
+  it no longer comes as an `UnknownEvent`: code that read it by `type` and
+  `rawData` has to match its own type.
+
+### Added
+
+- **Ownership transfers** (duvetchat/api#432), which the API has since
+  duvetchat/api#437. Both are a person's: a bot gets a 403.
+  - `transferSpaceOwnership(spaceId, userId)`
+    (`PUT /api/spaces/:spaceId/owner`) hands a space on to one of its members
+    who is a person, and answers the space with its new `ownerId`. Only its
+    owner may: anyone else, an Administrator too, gets a 403. A bot, or the
+    owner themselves, is a 400; someone who isn't a member, a 404. The old
+    owner stays a member with their roles, and the space's members get
+    SPACE_UPDATE.
+  - `transferTeamOwnership(teamId, userId)`
+    (`PUT /api/users/@me/teams/:teamId/owner`) hands a team on to one of its
+    members, and answers the `Team`. Only its owner may; a member whose email
+    isn't verified is a 400. The new owner becomes an admin, and the old one
+    stays one.
+  - TEAM_UPDATE (`TeamUpdatedEvent`, a `Team`), with `onTeamUpdate` on
+    `GatewayEvents`: a team as it is after a change, which a transfer sends to
+    every session of the team's members.
+
 ## 3.0.0 – 2026-11-28
 
 What the mobile app needs of the API with end-to-end encryption: its routes,

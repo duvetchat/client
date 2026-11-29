@@ -178,6 +178,8 @@ class GatewayEnvelope {
         return CallEndedPayloadEvent(CallEndedEvent.fromJson(d));
       case 'TEAM_INVITE_CREATE':
         return TeamInviteCreatedEvent(TeamInvite.fromJson(d));
+      case 'TEAM_UPDATE':
+        return TeamUpdatedEvent(Team.fromJson(d));
       case 'STORAGE_TRANSFER_UPDATE':
         return StorageTransferUpdatedEvent(StorageTransfer.fromJson(d));
       // End-to-end encryption's, which a gateway sends only to a client that

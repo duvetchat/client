@@ -956,6 +956,62 @@ void main() {
     });
   });
 
+  group('ownership transfers', () {
+    test('transferSpaceOwnership puts the new owner and answers the space',
+        () async {
+      final c = _client((_) => {
+            'id': 's1',
+            'name': 'S',
+            'owner_id': 'u2',
+            'created_at': _time,
+            'updated_at': _time,
+          });
+      final space = await c.api.transferSpaceOwnership('s1', 'u2');
+      final s = c.sent.single;
+      expect((s.method, s.path), ('PUT', '/api/spaces/s1/owner'));
+      expect(s.json, {'user_id': 'u2'});
+      expect((space.id, space.ownerId), ('s1', 'u2'));
+    });
+
+    test('transferTeamOwnership puts the new owner and answers the team',
+        () async {
+      final c = _client((_) => {
+            'id': 't1',
+            'name': 'T',
+            'owner_id': 'u2',
+            'created_at': _time,
+            'updated_at': _time,
+          });
+      final team = await c.api.transferTeamOwnership('t1', 'u2');
+      final s = c.sent.single;
+      expect((s.method, s.path), ('PUT', '/api/users/@me/teams/t1/owner'));
+      expect(s.json, {'user_id': 'u2'});
+      expect((team.id, team.ownerId), ('t1', 'u2'));
+    });
+
+    test('a refusal keeps its status and body', () async {
+      for (final (status, body, call) in [
+        (
+          403,
+          '{"error":"only the space\'s owner can transfer it"}',
+          (RestClient api) => api.transferSpaceOwnership('s1', 'u2'),
+        ),
+        (
+          400,
+          '{"error":"the new owner must verify their email first"}',
+          (RestClient api) => api.transferTeamOwnership('t1', 'u2'),
+        ),
+      ]) {
+        final c = _client((_) => http.Response(body, status));
+        await expectLater(
+            call(c.api),
+            throwsA(isA<DuvetApiException>()
+                .having((e) => e.statusCode, 'statusCode', status)
+                .having((e) => e.body, 'body', body)));
+      }
+    });
+  });
+
   group('push registration', () {
     test('setPushRegistration puts the phone\'s FID', () async {
       final c = _client((_) => http.Response('', 204));

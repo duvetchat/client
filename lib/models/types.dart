@@ -3363,6 +3363,13 @@ class TeamInviteCreatedEvent extends GatewayEventPayload {
   const TeamInviteCreatedEvent(this.data);
 }
 
+/// TEAM_UPDATE: one of the user's teams as it is after a change, as when its
+/// owner hands it on. It goes to every session of the team's members.
+class TeamUpdatedEvent extends GatewayEventPayload {
+  final Team data;
+  const TeamUpdatedEvent(this.data);
+}
+
 class VoiceVideoRefusedPayloadEvent extends GatewayEventPayload {
   final VoiceVideoRefusedEvent data;
   const VoiceVideoRefusedPayloadEvent(this.data);

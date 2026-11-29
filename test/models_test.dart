@@ -132,6 +132,51 @@ void main() {
     _parses('team_member', TeamMember.fromJson);
     _parses('team_invite', TeamInvite.fromJson);
     _parses('application', Application.fromJson);
+
+    test('a custom status: its text and emoji, or none', () {
+      // A user as each answer and event carries one.
+      final reads = {
+        'user': (Map<String, dynamic> j) {
+          final u = GatewayUser.fromJson(j);
+          return (u.statusText, u.statusEmoji);
+        },
+        'user_me': (Map<String, dynamic> j) {
+          final u = UserMeResult.fromJson(j);
+          return (u.statusText, u.statusEmoji);
+        },
+        'user_update_event': (Map<String, dynamic> j) {
+          final u = UserUpdateEvent.fromJson(j);
+          return (u.statusText, u.statusEmoji);
+        },
+        'ready_event': (Map<String, dynamic> j) {
+          final u = GatewayReadyData.fromJson(j).user;
+          return (u.statusText, u.statusEmoji);
+        },
+        'space_member': (Map<String, dynamic> j) {
+          final u = SpaceMemberWithUser.fromJson(j).user;
+          return (u.statusText, u.statusEmoji);
+        },
+        'friend': (Map<String, dynamic> j) {
+          final u = Friend.fromJson(j).user!;
+          return (u.statusText, u.statusEmoji);
+        },
+        'conversation_member_row': (Map<String, dynamic> j) {
+          final u = ConversationMember.fromJson(j).user!;
+          return (u.statusText, u.statusEmoji);
+        },
+      };
+      for (final MapEntry(key: name, value: read) in reads.entries) {
+        expect(read(_load(name, 'full')), ('s-string', 's-string'),
+            reason: name);
+        expect(read(_load(name, 'nulls')), (null, null), reason: name);
+      }
+      // An API from before custom statuses leaves both out: none.
+      for (final name in ['user', 'user_me', 'user_update_event']) {
+        final older = _without(
+            _without(_load(name, 'full'), 'status_text'), 'status_emoji');
+        expect(reads[name]!(older), (null, null), reason: name);
+      }
+    });
   });
 
   group('room messages', () {

@@ -27,6 +27,10 @@ const membersPageSize = 50;
 /// so an emoji such as 😀 is one where [String.length] counts two.
 const maxBioLength = 190;
 
+/// How long a custom status's text ([RestMethods.updateUser]'s `statusText`)
+/// may be once trimmed, in characters counted as [maxBioLength]'s are.
+const maxStatusTextLength = 128;
+
 /// A file part of a multipart request.
 typedef FilePart = ({String field, List<int> bytes, String filename});
 
@@ -1269,6 +1273,13 @@ mixin RestMethods {
   /// [custom] is the bio: the API trims it and takes [maxBioLength] characters
   /// at most (a 400 past that), and an empty one clears it. An API from before
   /// bios ignores it, and answers the bio it had.
+  ///
+  /// [statusText] and [statusEmoji] are the custom status, and an empty one
+  /// clears it. The API trims the text and takes one line of
+  /// [maxStatusTextLength] characters at most; the emoji is one Unicode emoji,
+  /// which it keeps fully qualified, or the ID of a custom emoji of a space
+  /// the user is in. Anything else is a 400. An API from before custom
+  /// statuses ignores both.
   Future<UserMeResult> updateUser({
     String? username,
     String? alias,
@@ -1278,6 +1289,8 @@ mixin RestMethods {
     String? banner,
     bool clearBanner = false,
     String? custom,
+    String? statusText,
+    String? statusEmoji,
   }) async {
     final response =
         await request('PATCH', '/api/users/@me', 'update user', json: {
@@ -1286,6 +1299,8 @@ mixin RestMethods {
       if (avatar != null || clearAvatar) 'avatar': avatar,
       if (banner != null || clearBanner) 'banner': banner,
       if (custom != null) 'custom': custom,
+      if (statusText != null) 'status_text': statusText,
+      if (statusEmoji != null) 'status_emoji': statusEmoji,
     });
     return UserMeResult.fromJson(_decodeMap(response));
   }

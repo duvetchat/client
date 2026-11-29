@@ -1,5 +1,21 @@
 ## Unreleased
 
+### Added
+
+- **A user's custom status** (duvetchat/client#65), which the API has since
+  duvetchat/api#441: a line of text and an emoji that clients show beside the
+  user's name, the emoji before it.
+  - `statusText` and `statusEmoji` on `GatewayUser` (READY's user, and the
+    users of the members, friends, friend requests and bans),
+    `ConversationUser`, `UserMeResult` and `UserUpdateEvent` (USER_UPDATE):
+    the text, of `maxStatusTextLength` (128) characters at most, and a
+    Unicode emoji, fully qualified, or a custom emoji's ID. Each is null when
+    the user has none, and from an API from before custom statuses.
+  - `updateUser(statusText:, statusEmoji:)` sets them: each is sent only when
+    given, and an empty one clears it. The API refuses a longer text, one with
+    a line break or another control character inside it, and an emoji that's
+    neither, or a custom one of a space the user isn't in, with a 400.
+
 ### Fixed
 
 - **`wantFreshSession` lost to a READY already on its way**

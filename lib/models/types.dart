@@ -765,6 +765,13 @@ class GatewayUser {
   final String? avatar;
   final String? banner;
   final String custom;
+
+  /// The user's custom status, which clients show beside their name, the
+  /// emoji before it: a line of [maxStatusTextLength] characters at most, and
+  /// a Unicode emoji or a custom emoji's ID. Each null when they have none,
+  /// and from an API from before custom statuses.
+  final String? statusText;
+  final String? statusEmoji;
   final int flags;
   final int badges;
   final bool isBot;
@@ -786,6 +793,8 @@ class GatewayUser {
     this.avatar,
     this.banner,
     required this.custom,
+    this.statusText,
+    this.statusEmoji,
     this.flags = 0,
     this.badges = 0,
     this.isBot = false,
@@ -804,6 +813,8 @@ class GatewayUser {
         avatar = j['avatar'] as String?,
         banner = j['banner'] as String?,
         custom = j['custom'] as String? ?? '',
+        statusText = j['status_text'] as String?,
+        statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int? ?? 0,
         badges = j['badges'] as int? ?? 0,
         isBot = j['is_bot'] as bool? ?? false,
@@ -1246,6 +1257,11 @@ class ConversationUser {
 
   /// The bio, empty when there's none.
   final String custom;
+
+  /// The custom status, as [GatewayUser.statusText] and
+  /// [GatewayUser.statusEmoji] are.
+  final String? statusText;
+  final String? statusEmoji;
   final int flags;
   final bool? emailVerified;
 
@@ -1266,6 +1282,8 @@ class ConversationUser {
     this.badges,
     this.isBot = false,
     this.custom = '',
+    this.statusText,
+    this.statusEmoji,
     this.flags = 0,
     this.emailVerified,
     this.createdAt,
@@ -1282,6 +1300,8 @@ class ConversationUser {
         badges = j['badges'] as int?,
         isBot = j['is_bot'] as bool? ?? false,
         custom = j['custom'] as String? ?? '',
+        statusText = j['status_text'] as String?,
+        statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int? ?? 0,
         emailVerified = j['email_verified'] as bool?,
         createdAt = _parseDate(j['created_at']),
@@ -2300,6 +2320,11 @@ class UserUpdateEvent {
   /// which leaves it out: the one known then stays.
   final String? custom;
 
+  /// The custom status as it is now, as [GatewayUser.statusText] and
+  /// [GatewayUser.statusEmoji] are: null when there's none.
+  final String? statusText;
+  final String? statusEmoji;
+
   /// [GatewayUser.flags] and [GatewayUser.badges] as they are now. Null from
   /// an API that leaves them out, as before bios: the ones known then stay.
   final int? flags;
@@ -2311,6 +2336,8 @@ class UserUpdateEvent {
       this.avatar,
       this.banner,
       this.custom,
+      this.statusText,
+      this.statusEmoji,
       this.flags,
       this.badges});
   UserUpdateEvent.fromJson(Map<String, dynamic> j)
@@ -2320,6 +2347,8 @@ class UserUpdateEvent {
         avatar = j['avatar'] as String?,
         banner = j['banner'] as String?,
         custom = j['custom'] as String?,
+        statusText = j['status_text'] as String?,
+        statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int?,
         badges = j['badges'] as int?;
 }
@@ -2935,6 +2964,11 @@ class UserMeResult {
   final String? avatar;
   final String? banner;
   final String custom;
+
+  /// The custom status, as [GatewayUser.statusText] and
+  /// [GatewayUser.statusEmoji] are: what [RestMethods.updateUser] sets.
+  final String? statusText;
+  final String? statusEmoji;
   final int flags;
   final int badges;
   final bool isBot;
@@ -2955,6 +2989,8 @@ class UserMeResult {
     this.avatar,
     this.banner,
     required this.custom,
+    this.statusText,
+    this.statusEmoji,
     this.flags = 0,
     this.badges = 0,
     this.isBot = false,
@@ -2973,6 +3009,8 @@ class UserMeResult {
         avatar = j['avatar'] as String?,
         banner = j['banner'] as String?,
         custom = j['custom'] as String? ?? '',
+        statusText = j['status_text'] as String?,
+        statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int? ?? 0,
         badges = j['badges'] as int? ?? 0,
         isBot = j['is_bot'] as bool? ?? false,

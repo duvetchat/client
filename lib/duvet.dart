@@ -1,7 +1,13 @@
 export 'package:duvet_client/models/types.dart';
 export 'package:duvet_client/http/rest.dart' show RestClient, SignIn;
 export 'package:duvet_client/http/methods.dart'
-    show RestMethods, ProfileImageKind, FilePart, membersPageSize, maxBioLength;
+    show
+        RestMethods,
+        ProfileImageKind,
+        FilePart,
+        membersPageSize,
+        maxBioLength,
+        maxStatusTextLength;
 export 'package:duvet_client/http/e2e.dart' show E2eApi;
 export 'package:duvet_client/http/ack.dart' show ackInterval;
 export 'package:duvet_client/http/send.dart' show defaultRequestTimeout;

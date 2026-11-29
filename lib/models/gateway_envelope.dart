@@ -70,6 +70,8 @@ class GatewayEnvelope {
       case 'VOICE_SESSION_REPLACED':
         return VoiceSessionReplacedPayloadEvent(
             VoiceSessionReplacedEvent.fromJson(d));
+      case 'VOICE_MOVE':
+        return VoiceMovedEvent(VoiceMoveEvent.fromJson(d));
       case 'VOICE_VIDEO_REFUSED':
         return VoiceVideoRefusedPayloadEvent(
             VoiceVideoRefusedEvent.fromJson(d));
@@ -93,6 +95,8 @@ class GatewayEnvelope {
         return SpaceMemberAddedEvent(SpaceMemberEvent.fromJson(d));
       case 'SPACE_MEMBER_REMOVE':
         return SpaceMemberRemovedEvent(SpaceMemberEvent.fromJson(d));
+      case 'SPACE_MEMBER_UPDATE':
+        return SpaceMemberUpdatedEvent(GatewayMember.fromJson(d));
       case 'SPACE_BAN_ADD':
         return SpaceBanAddedEvent(SpaceBan.fromJson(d));
       case 'SPACE_BAN_REMOVE':

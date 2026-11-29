@@ -765,6 +765,13 @@ class GatewayUser {
   final String? avatar;
   final String? banner;
   final String custom;
+
+  /// The user's custom status, which clients show beside their name, the
+  /// emoji before it: a line of [maxStatusTextLength] characters at most, and
+  /// a Unicode emoji or a custom emoji's ID. Each null when they have none,
+  /// and from an API from before custom statuses.
+  final String? statusText;
+  final String? statusEmoji;
   final int flags;
   final int badges;
   final bool isBot;
@@ -786,6 +793,8 @@ class GatewayUser {
     this.avatar,
     this.banner,
     required this.custom,
+    this.statusText,
+    this.statusEmoji,
     this.flags = 0,
     this.badges = 0,
     this.isBot = false,
@@ -804,6 +813,8 @@ class GatewayUser {
         avatar = j['avatar'] as String?,
         banner = j['banner'] as String?,
         custom = j['custom'] as String? ?? '',
+        statusText = j['status_text'] as String?,
+        statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int? ?? 0,
         badges = j['badges'] as int? ?? 0,
         isBot = j['is_bot'] as bool? ?? false,
@@ -840,6 +851,12 @@ class GatewayVoiceState {
   /// Orders this state among VOICE_STATE_UPDATEs: see [VoiceStateEvent].
   final int version;
 
+  /// A moderator muted or deafened them ([GatewayMember.voiceMuted]), which
+  /// their own VOICE_SYNC doesn't lift: [muted] and [deafened] are true
+  /// meanwhile.
+  final bool serverMuted;
+  final bool serverDeafened;
+
   const GatewayVoiceState({
     required this.roomId,
     required this.userId,
@@ -849,6 +866,8 @@ class GatewayVoiceState {
     this.camera = false,
     this.version = 0,
     this.watching = const [],
+    this.serverMuted = false,
+    this.serverDeafened = false,
   });
 
   GatewayVoiceState.fromJson(Map<String, dynamic> j)
@@ -862,7 +881,9 @@ class GatewayVoiceState {
         watching = (j['watching'] as List<dynamic>?)
                 ?.map((e) => e as String)
                 .toList() ??
-            const [];
+            const [],
+        serverMuted = j['server_muted'] as bool? ?? false,
+        serverDeafened = j['server_deafened'] as bool? ?? false;
 }
 
 // ---------------------------------------------------------------------------
@@ -992,6 +1013,12 @@ class GatewayMember {
   final DateTime updatedAt;
   final DateTime? deletedAt;
 
+  /// A moderator muted or deafened them in every voice room of the space
+  /// ([RestMethods.setMemberVoice]), until one lifts it: SPACE_MEMBER_UPDATE
+  /// brings each change. False from an API from before voice moderation.
+  final bool voiceMuted;
+  final bool voiceDeafened;
+
   const GatewayMember({
     required this.id,
     required this.spaceId,
@@ -1000,6 +1027,8 @@ class GatewayMember {
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.voiceMuted = false,
+    this.voiceDeafened = false,
   });
 
   GatewayMember.fromJson(Map<String, dynamic> j)
@@ -1011,7 +1040,9 @@ class GatewayMember {
         updatedAt = DateTime.parse(j['updated_at'] as String),
         deletedAt = j['deleted_at'] != null
             ? DateTime.parse(j['deleted_at'] as String)
-            : null;
+            : null,
+        voiceMuted = j['voice_muted'] as bool? ?? false,
+        voiceDeafened = j['voice_deafened'] as bool? ?? false;
 }
 
 class GatewayRole {
@@ -1246,6 +1277,11 @@ class ConversationUser {
 
   /// The bio, empty when there's none.
   final String custom;
+
+  /// The custom status, as [GatewayUser.statusText] and
+  /// [GatewayUser.statusEmoji] are.
+  final String? statusText;
+  final String? statusEmoji;
   final int flags;
   final bool? emailVerified;
 
@@ -1266,6 +1302,8 @@ class ConversationUser {
     this.badges,
     this.isBot = false,
     this.custom = '',
+    this.statusText,
+    this.statusEmoji,
     this.flags = 0,
     this.emailVerified,
     this.createdAt,
@@ -1282,6 +1320,8 @@ class ConversationUser {
         badges = j['badges'] as int?,
         isBot = j['is_bot'] as bool? ?? false,
         custom = j['custom'] as String? ?? '',
+        statusText = j['status_text'] as String?,
+        statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int? ?? 0,
         emailVerified = j['email_verified'] as bool?,
         createdAt = _parseDate(j['created_at']),
@@ -2051,6 +2091,13 @@ class GatewaySpaceCreatePayload {
   final String ownerId;
   final List<GatewayVoiceState>? voiceStates;
 
+  /// The members a moderator muted and deafened in the space's voice rooms,
+  /// by user ID ([GatewayMember.voiceMuted]): what to start from, which
+  /// SPACE_MEMBER_UPDATE keeps current. None from a gateway from before voice
+  /// moderation.
+  final List<String> voiceMuted;
+  final List<String> voiceDeafened;
+
   /// The members who aren't offline as the event is sent, by user ID: the
   /// presence to start from, which USER_STATUS_UPDATE keeps current.
   final Map<String, UserStatus> memberStatuses;
@@ -2079,6 +2126,8 @@ class GatewaySpaceCreatePayload {
     this.overwrites,
     required this.ownerId,
     this.voiceStates,
+    this.voiceMuted = const [],
+    this.voiceDeafened = const [],
     this.memberStatuses = const {},
     this.memberClientStatus = const {},
     this.activities = const {},
@@ -2106,6 +2155,8 @@ class GatewaySpaceCreatePayload {
         voiceStates = (j['voice_states'] as List<dynamic>?)
             ?.map((e) => GatewayVoiceState.fromJson(e as Map<String, dynamic>))
             .toList(),
+        voiceMuted = _strings(j['voice_muted']),
+        voiceDeafened = _strings(j['voice_deafened']),
         memberStatuses = (j['member_statuses'] as Map<String, dynamic>? ?? {})
             .map((k, v) => MapEntry(k, UserStatus.fromInt(v as int))),
         memberClientStatus =
@@ -2300,6 +2351,11 @@ class UserUpdateEvent {
   /// which leaves it out: the one known then stays.
   final String? custom;
 
+  /// The custom status as it is now, as [GatewayUser.statusText] and
+  /// [GatewayUser.statusEmoji] are: null when there's none.
+  final String? statusText;
+  final String? statusEmoji;
+
   /// [GatewayUser.flags] and [GatewayUser.badges] as they are now. Null from
   /// an API that leaves them out, as before bios: the ones known then stay.
   final int? flags;
@@ -2311,6 +2367,8 @@ class UserUpdateEvent {
       this.avatar,
       this.banner,
       this.custom,
+      this.statusText,
+      this.statusEmoji,
       this.flags,
       this.badges});
   UserUpdateEvent.fromJson(Map<String, dynamic> j)
@@ -2320,6 +2378,8 @@ class UserUpdateEvent {
         avatar = j['avatar'] as String?,
         banner = j['banner'] as String?,
         custom = j['custom'] as String?,
+        statusText = j['status_text'] as String?,
+        statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int?,
         badges = j['badges'] as int?;
 }
@@ -2345,6 +2405,12 @@ class VoiceStateEvent {
   /// Whose screen share they're watching, by user ID: none when nobody's.
   final List<String> watching;
   final int version;
+
+  /// A moderator's mute and deafen in a space's voice room, as
+  /// [GatewayVoiceState.serverMuted] and [GatewayVoiceState.serverDeafened]
+  /// are: never in a call.
+  final bool serverMuted;
+  final bool serverDeafened;
   const VoiceStateEvent({
     required this.roomId,
     required this.userId,
@@ -2355,6 +2421,8 @@ class VoiceStateEvent {
     this.camera = false,
     this.version = 0,
     this.watching = const [],
+    this.serverMuted = false,
+    this.serverDeafened = false,
   });
   VoiceStateEvent.fromJson(Map<String, dynamic> j)
       : roomId = j['room_id'] as String,
@@ -2368,7 +2436,9 @@ class VoiceStateEvent {
         watching = (j['watching'] as List<dynamic>?)
                 ?.map((e) => e as String)
                 .toList() ??
-            const [];
+            const [],
+        serverMuted = j['server_muted'] as bool? ?? false,
+        serverDeafened = j['server_deafened'] as bool? ?? false;
 }
 
 /// A WebRTC session description: an offer or an answer.
@@ -2480,8 +2550,10 @@ class RenegotiateAnswerEvent {
 }
 
 /// VOICE_SESSION_REPLACED: this session is no longer in a room or call's
-/// voice. Another device of the user's joined it ([reason] null), or the user
-/// lost the right to be there ([reason] "permissions").
+/// voice. Another device of the user's joined it ([reason] null), the user
+/// lost the right to be there ([reason] "permissions"), or a moderator
+/// disconnected them ([reason] "disconnected"). A reason the client doesn't
+/// know ends its voice all the same.
 class VoiceSessionReplacedEvent {
   final String roomId;
   final String? reason;
@@ -2489,6 +2561,21 @@ class VoiceSessionReplacedEvent {
   VoiceSessionReplacedEvent.fromJson(Map<String, dynamic> j)
       : roomId = j['room_id'] as String,
         reason = j['reason'] as String?;
+}
+
+/// VOICE_MOVE: a moderator moved the user from [fromRoomId]'s voice to
+/// [roomId], a voice room of the same space ([RestMethods.setMemberVoice]).
+/// The gateway takes them out of [fromRoomId] and closes that connection;
+/// the client joins [roomId] with a VOICE_JOIN, which is checked as any join,
+/// keeping its mute, deafen and camera. A session that isn't in
+/// [fromRoomId]'s voice ignores it.
+class VoiceMoveEvent {
+  final String fromRoomId;
+  final String roomId;
+  const VoiceMoveEvent({required this.fromRoomId, required this.roomId});
+  VoiceMoveEvent.fromJson(Map<String, dynamic> j)
+      : fromRoomId = j['from_room_id'] as String,
+        roomId = j['room_id'] as String;
 }
 
 /// VOICE_VIDEO_REFUSED: the gateway refused or stopped one of the user's
@@ -2935,6 +3022,11 @@ class UserMeResult {
   final String? avatar;
   final String? banner;
   final String custom;
+
+  /// The custom status, as [GatewayUser.statusText] and
+  /// [GatewayUser.statusEmoji] are: what [RestMethods.updateUser] sets.
+  final String? statusText;
+  final String? statusEmoji;
   final int flags;
   final int badges;
   final bool isBot;
@@ -2955,6 +3047,8 @@ class UserMeResult {
     this.avatar,
     this.banner,
     required this.custom,
+    this.statusText,
+    this.statusEmoji,
     this.flags = 0,
     this.badges = 0,
     this.isBot = false,
@@ -2973,6 +3067,8 @@ class UserMeResult {
         avatar = j['avatar'] as String?,
         banner = j['banner'] as String?,
         custom = j['custom'] as String? ?? '',
+        statusText = j['status_text'] as String?,
+        statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int? ?? 0,
         badges = j['badges'] as int? ?? 0,
         isBot = j['is_bot'] as bool? ?? false,
@@ -3102,6 +3198,11 @@ class VoiceSessionReplacedPayloadEvent extends GatewayEventPayload {
   const VoiceSessionReplacedPayloadEvent(this.data);
 }
 
+class VoiceMovedEvent extends GatewayEventPayload {
+  final VoiceMoveEvent data;
+  const VoiceMovedEvent(this.data);
+}
+
 class RoleCreatedEvent extends GatewayEventPayload {
   final GatewayRole data;
   const RoleCreatedEvent(this.data);
@@ -3135,6 +3236,16 @@ class SpaceMemberAddedEvent extends GatewayEventPayload {
 class SpaceMemberRemovedEvent extends GatewayEventPayload {
   final SpaceMemberEvent data;
   const SpaceMemberRemovedEvent(this.data);
+}
+
+/// SPACE_MEMBER_UPDATE: a moderator muted, deafened, unmuted or undeafened a
+/// member in the space's voice rooms, which every member of the space hears
+/// of: the member as the change leaves them ([GatewayMember.voiceMuted],
+/// [GatewayMember.voiceDeafened]). A change that leaves them as they were
+/// sends none.
+class SpaceMemberUpdatedEvent extends GatewayEventPayload {
+  final GatewayMember data;
+  const SpaceMemberUpdatedEvent(this.data);
 }
 
 /// SPACE_BAN_ADD: a user was banned from a space. It goes to those who may

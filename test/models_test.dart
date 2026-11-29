@@ -132,6 +132,51 @@ void main() {
     _parses('team_member', TeamMember.fromJson);
     _parses('team_invite', TeamInvite.fromJson);
     _parses('application', Application.fromJson);
+
+    test('a custom status: its text and emoji, or none', () {
+      // A user as each answer and event carries one.
+      final reads = {
+        'user': (Map<String, dynamic> j) {
+          final u = GatewayUser.fromJson(j);
+          return (u.statusText, u.statusEmoji);
+        },
+        'user_me': (Map<String, dynamic> j) {
+          final u = UserMeResult.fromJson(j);
+          return (u.statusText, u.statusEmoji);
+        },
+        'user_update_event': (Map<String, dynamic> j) {
+          final u = UserUpdateEvent.fromJson(j);
+          return (u.statusText, u.statusEmoji);
+        },
+        'ready_event': (Map<String, dynamic> j) {
+          final u = GatewayReadyData.fromJson(j).user;
+          return (u.statusText, u.statusEmoji);
+        },
+        'space_member': (Map<String, dynamic> j) {
+          final u = SpaceMemberWithUser.fromJson(j).user;
+          return (u.statusText, u.statusEmoji);
+        },
+        'friend': (Map<String, dynamic> j) {
+          final u = Friend.fromJson(j).user!;
+          return (u.statusText, u.statusEmoji);
+        },
+        'conversation_member_row': (Map<String, dynamic> j) {
+          final u = ConversationMember.fromJson(j).user!;
+          return (u.statusText, u.statusEmoji);
+        },
+      };
+      for (final MapEntry(key: name, value: read) in reads.entries) {
+        expect(read(_load(name, 'full')), ('s-string', 's-string'),
+            reason: name);
+        expect(read(_load(name, 'nulls')), (null, null), reason: name);
+      }
+      // An API from before custom statuses leaves both out: none.
+      for (final name in ['user', 'user_me', 'user_update_event']) {
+        final older = _without(
+            _without(_load(name, 'full'), 'status_text'), 'status_emoji');
+        expect(reads[name]!(older), (null, null), reason: name);
+      }
+    });
   });
 
   group('room messages', () {
@@ -617,6 +662,7 @@ void main() {
       'VOICE_STATE_UPDATE': ('voice_state_update_event', []),
       'VOICE_JOINED': ('voice_joined_event', []),
       'VOICE_SESSION_REPLACED': ('voice_session_replaced_event', []),
+      'VOICE_MOVE': ('voice_move_event', []),
       'WEBRTC_ICE_CANDIDATE': ('webrtc_ice_candidate_event', []),
       'WEBRTC_RENEGOTIATE': ('webrtc_renegotiate_event', []),
       'WEBRTC_RENEGOTIATE_ANSWER': ('webrtc_renegotiate_answer_event', []),
@@ -627,6 +673,7 @@ void main() {
       'MEMBER_ROLE_REMOVE': ('member_role_remove_event', []),
       'SPACE_MEMBER_ADD': ('space_member_add_event', []),
       'SPACE_MEMBER_REMOVE': ('space_member_remove_event', []),
+      'SPACE_MEMBER_UPDATE': ('space_member_update_event', []),
       'SPACE_BAN_ADD': ('space_ban', []),
       'SPACE_BAN_REMOVE': ('space_ban_remove_event', []),
       'SPACE_EMOJI_CREATE': ('space_emoji', []),
@@ -756,6 +803,11 @@ void main() {
           'notification_settings_update_event',
           NotificationSettingsUpdatedEvent
         ),
+        'SPACE_MEMBER_UPDATE': (
+          'space_member_update_event',
+          SpaceMemberUpdatedEvent
+        ),
+        'VOICE_MOVE': ('voice_move_event', VoiceMovedEvent),
       };
       for (final MapEntry(key: type, value: (name, event)) in added.entries) {
         final e = dispatch(type, _load(name, 'full'));
@@ -1493,6 +1545,76 @@ void main() {
       expect((left.data.joined, left.data.muted), (false, false));
       // omitempty: no watching while they watch nobody.
       expect(left.data.watching, isEmpty);
+    });
+
+    test('voice moderation: who is muted and deafened, moves, disconnects',
+        () async {
+      final events = _Events();
+      final updates = events.onSpaceMemberUpdate.toList();
+      final moves = events.onVoiceMove.toList();
+
+      // The member as a moderator's change leaves them, and as listed.
+      final muted = dispatch(
+              'SPACE_MEMBER_UPDATE', _load('space_member_update_event', 'full'))
+          as SpaceMemberUpdatedEvent;
+      expect((muted.data.voiceMuted, muted.data.voiceDeafened), (true, true));
+      final lifted = dispatch('SPACE_MEMBER_UPDATE',
+              _load('space_member_update_event', 'nulls'))
+          as SpaceMemberUpdatedEvent;
+      expect(
+          (lifted.data.voiceMuted, lifted.data.voiceDeafened), (false, false));
+      final listed =
+          SpaceMemberWithUser.fromJson(_load('space_member', 'full'));
+      expect((listed.voiceMuted, listed.voiceDeafened), (true, true));
+
+      // SPACE_CREATE's members and voice states; none listed while nobody is.
+      final space =
+          dispatch('SPACE_CREATE', _load('space_create_event', 'full'))
+              as SpaceCreateEvent;
+      expect(space.data.voiceMuted, ['s-string']);
+      expect(space.data.voiceDeafened, ['s-string']);
+      final state = space.data.voiceStates!.single;
+      expect((state.serverMuted, state.serverDeafened), (true, true));
+      final none =
+          dispatch('SPACE_CREATE', _load('space_create_event', 'nulls'))
+              as SpaceCreateEvent;
+      expect(none.data.voiceMuted, isEmpty);
+      expect(none.data.voiceDeafened, isEmpty);
+      final update = dispatch(
+              'VOICE_STATE_UPDATE', _load('voice_state_update_event', 'full'))
+          as VoiceStateUpdatedEvent;
+      expect(
+          (update.data.serverMuted, update.data.serverDeafened), (true, true));
+
+      // From a server before voice moderation: nobody is.
+      final olderMember = GatewayMember.fromJson(_without(
+          _without(_load('space_member_update_event', 'full'), 'voice_muted'),
+          'voice_deafened'));
+      expect(
+          (olderMember.voiceMuted, olderMember.voiceDeafened), (false, false));
+      final olderState = VoiceStateEvent.fromJson(_without(
+          _without(_load('voice_state_update_event', 'full'), 'server_muted'),
+          'server_deafened'));
+      expect(
+          (olderState.serverMuted, olderState.serverDeafened), (false, false));
+
+      final move =
+          dispatch('VOICE_MOVE', {'from_room_id': 'r1', 'room_id': 'r2'})
+              as VoiceMovedEvent;
+      expect((move.data.fromRoomId, move.data.roomId), ('r1', 'r2'));
+      final disconnected = dispatch('VOICE_SESSION_REPLACED', {
+        'room_id': 'r1',
+        'reason': 'disconnected'
+      }) as VoiceSessionReplacedPayloadEvent;
+      expect(disconnected.data.reason, 'disconnected');
+
+      events
+        ..add(muted)
+        ..add(move)
+        ..add(disconnected);
+      await events.close();
+      expect(await updates, [muted]);
+      expect(await moves, [move]);
     });
 
     test('VOICE_JOINED and the renegotiations carry their descriptions', () {

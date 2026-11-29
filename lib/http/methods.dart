@@ -27,6 +27,10 @@ const membersPageSize = 50;
 /// so an emoji such as 😀 is one where [String.length] counts two.
 const maxBioLength = 190;
 
+/// How long a custom status's text ([RestMethods.updateUser]'s `statusText`)
+/// may be once trimmed, in characters counted as [maxBioLength]'s are.
+const maxStatusTextLength = 128;
+
 /// A file part of a multipart request.
 typedef FilePart = ({String field, List<int> bytes, String filename});
 
@@ -259,6 +263,42 @@ mixin RestMethods {
         'GET', '/api/spaces/$spaceId/bans', 'get space bans',
         query: {'count': count, 'after': after});
     return _decodeList(response, SpaceBan.fromJson);
+  }
+
+  // Voice moderation
+
+  /// Mutes, deafens, moves or disconnects a member in the space's voice rooms:
+  /// [memberId] is their member ID, as [getSpaceMembers] gives it. Answers the
+  /// member as the request leaves them.
+  ///
+  /// [muted] and [deafened] (needs Mute Members) set a moderator's mute and
+  /// deafen, which hold in every voice room of the space until someone lifts
+  /// them; the space's members get SPACE_MEMBER_UPDATE. [roomId] (needs Move
+  /// Members) moves them to that voice room of the space, which both of you
+  /// can join, and their session gets VOICE_MOVE; [disconnect] takes them out
+  /// of voice instead, with VOICE_SESSION_REPLACED (`"disconnected"`). Only
+  /// the arguments given are sent, at least one of them (a 400 otherwise),
+  /// and [roomId] with [disconnect] is an [ArgumentError], with nothing sent.
+  /// A move or a disconnect of a member who isn't in voice does nothing.
+  /// Nobody acts on the space's owner or themselves, and anyone but the owner
+  /// only on a member whose highest role is below their own (a 403).
+  Future<GatewayMember> setMemberVoice(String spaceId, String memberId,
+      {bool? muted,
+      bool? deafened,
+      String? roomId,
+      bool disconnect = false}) async {
+    if (roomId != null && disconnect) {
+      throw ArgumentError('a member is moved to roomId or disconnected');
+    }
+    final response = await request('PATCH',
+        '/api/spaces/$spaceId/members/$memberId/voice', 'set member voice',
+        json: {
+          if (muted != null) 'muted': muted,
+          if (deafened != null) 'deafened': deafened,
+          // null disconnects them; left out, they stay where they are.
+          if (roomId != null || disconnect) 'room_id': roomId,
+        });
+    return GatewayMember.fromJson(_decodeMap(response));
   }
 
   /// Updates the space. A new [banner] or [icon], or [removeBanner] or
@@ -1269,6 +1309,13 @@ mixin RestMethods {
   /// [custom] is the bio: the API trims it and takes [maxBioLength] characters
   /// at most (a 400 past that), and an empty one clears it. An API from before
   /// bios ignores it, and answers the bio it had.
+  ///
+  /// [statusText] and [statusEmoji] are the custom status, and an empty one
+  /// clears it. The API trims the text and takes one line of
+  /// [maxStatusTextLength] characters at most; the emoji is one Unicode emoji,
+  /// which it keeps fully qualified, or the ID of a custom emoji of a space
+  /// the user is in. Anything else is a 400. An API from before custom
+  /// statuses ignores both.
   Future<UserMeResult> updateUser({
     String? username,
     String? alias,
@@ -1278,6 +1325,8 @@ mixin RestMethods {
     String? banner,
     bool clearBanner = false,
     String? custom,
+    String? statusText,
+    String? statusEmoji,
   }) async {
     final response =
         await request('PATCH', '/api/users/@me', 'update user', json: {
@@ -1286,6 +1335,8 @@ mixin RestMethods {
       if (avatar != null || clearAvatar) 'avatar': avatar,
       if (banner != null || clearBanner) 'banner': banner,
       if (custom != null) 'custom': custom,
+      if (statusText != null) 'status_text': statusText,
+      if (statusEmoji != null) 'status_emoji': statusEmoji,
     });
     return UserMeResult.fromJson(_decodeMap(response));
   }

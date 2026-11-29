@@ -1,3 +1,14 @@
+## Unreleased
+
+### Fixed
+
+- **`wantFreshSession` lost to a READY already on its way**
+  (duvetchat/client#56): when it came after the call, the READY of the
+  identify before ended the request, and the next socket resumed that
+  session, which keeps the device its identify named: none for a device named
+  since (`identifyDevice`). Only the READY of an identify sent after the call
+  ends it now.
+
 ## 3.1.0 – 2026-11-29
 
 ### Breaking changes

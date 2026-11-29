@@ -44,6 +44,10 @@ class _Gateway {
   /// if the gateway were slow.
   bool answersResumes = true;
 
+  /// While set, a new session's READY waits for it: on its way while the app
+  /// goes on.
+  Future<void>? holdReady;
+
   final sessions = <String, _Session>{};
   _Session? _current;
   WebSocket? _socket;
@@ -133,15 +137,20 @@ class _Gateway {
           } else {
             final session = _Session('session-${sessions.length + 1}');
             sessions[session.token] = _current = session;
-            push('READY', {
-              'user': {
-                'id': 'u1',
-                'username': 'gaby',
-                'created_at': '2026-10-23T09:00:00Z',
-                'updated_at': '2026-10-23T09:00:00Z',
-              },
-              'sessionToken': session.token,
-            });
+            void ready() => push('READY', {
+                  'user': {
+                    'id': 'u1',
+                    'username': 'gaby',
+                    'created_at': '2026-10-23T09:00:00Z',
+                    'updated_at': '2026-10-23T09:00:00Z',
+                  },
+                  'sessionToken': session.token,
+                });
+            if (holdReady case final hold?) {
+              hold.then((_) => ready());
+            } else {
+              ready();
+            }
           }
         case 'heartbeat':
           heartbeats++;
@@ -184,13 +193,17 @@ void main() {
     addTearDown(gateway.close);
   });
 
-  GatewayClient client({bool resume = false, ClientPlatform? platform}) {
+  GatewayClient client(
+      {bool resume = false,
+      ClientPlatform? platform,
+      String? Function()? identifyDevice}) {
     final c = GatewayClient(
         RestClient(http.Client(), token: _token, router: gateway.router),
         router: gateway.router,
         log: (_) {},
         resume: resume,
-        platform: platform);
+        platform: platform,
+        identifyDevice: identifyDevice);
     addTearDown(c.destroy);
     return c;
   }
@@ -337,6 +350,49 @@ void main() {
     await gateway.drop();
     await resumed;
     expect(gateway.identified.last['session_token'], 'session-2');
+    expect(log, ['READY session-1', 'READY session-2', 'resumed']);
+  });
+
+  test(
+      'wantFreshSession while READY is on its way: only a later identify\'s '
+      'READY ends it', () async {
+    const device = '01977c2a-0000-7000-8000-000000000001';
+    String? named;
+    final c = client(resume: true, identifyDevice: () => named);
+    final log = _record(c.events, c.onResume);
+    final held = Completer<void>();
+    gateway.holdReady = held.future;
+    final first = c.events.whereType<ReadyEvent>().first;
+    await c.connect();
+    await gateway.identifies(1);
+
+    // The app names its device after identifying, and wants a session that
+    // carries it, before that identify's READY comes.
+    named = device;
+    c.wantFreshSession();
+    gateway.holdReady = null;
+    held.complete();
+    await first;
+
+    final ready = c.events.whereType<ReadyEvent>().first;
+    await gateway.drop();
+    await gateway.identifies(2);
+    expect(gateway.identified, [
+      {'token': _token},
+      {'token': _token, 'last_seq': 1, 'device_id': device},
+    ]);
+    await ready;
+
+    // The new session's READY ends the wish: it's the one resumed now.
+    final resumed = c.onResume.first;
+    await gateway.drop();
+    await resumed;
+    expect(gateway.identified.last, {
+      'token': _token,
+      'last_seq': 1,
+      'session_token': 'session-2',
+      'device_id': device,
+    });
     expect(log, ['READY session-1', 'READY session-2', 'resumed']);
   });
 

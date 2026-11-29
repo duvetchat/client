@@ -320,8 +320,8 @@ void main() {
         resume: true,
         identifyDevice: () => device);
     addTearDown(manager.destroy);
-    // Each socket's READY, once the client has it: a READY on its way would
-    // end a fresh session wanted after it was sent.
+    // Each socket's READY, once the client has it: each step starts from
+    // that socket's session.
     Future<void> ready() => manager.onEvent.firstWhere((e) => e is ReadyEvent);
     Future<void> dropAndReconnect() async {
       final next = ready();

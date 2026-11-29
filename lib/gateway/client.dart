@@ -266,8 +266,10 @@ class GatewayClient {
   // keeps.
   String? _sessionToken;
 
-  // Set by wantFreshSession until a READY comes.
-  bool _freshSessionWanted = false;
+  // Set by wantFreshSession to the sockets opened by then: a READY on a later
+  // one ends it, as each socket sends its identify as it opens, and that one's
+  // went out after the call.
+  int? _freshSessionAfter;
 
   // The open socket's identify asked to resume, and neither READY nor the
   // first heartbeat ack has said yet whether the gateway did.
@@ -573,11 +575,14 @@ class GatewayClient {
   }
 
   /// Makes the next identify start a new session, with READY, rather than
-  /// resume this one ([resume]); until a READY comes. The desktop app asks
-  /// for one when voice has to join while no socket is open: it joins on the
-  /// next session's READY, which a resume doesn't send, and a resume would
-  /// replay what the earlier sockets were sent.
-  void wantFreshSession() => _freshSessionWanted = true;
+  /// resume this one ([resume]); until the READY of an identify sent after
+  /// this call comes. A READY already on its way doesn't end it: its identify
+  /// went out before, without what the app wants the new session for, such as
+  /// a device named since ([identifyDevice]). The desktop app asks for one
+  /// when voice has to join while no socket is open: it joins on the next
+  /// session's READY, which a resume doesn't send, and a resume would replay
+  /// what the earlier sockets were sent.
+  void wantFreshSession() => _freshSessionAfter = _connections;
 
   /// Ends the wait before the next attempt to open a socket
   /// ([reconnectDelay]), if the client is waiting, so that it tries now: say
@@ -687,7 +692,7 @@ class GatewayClient {
   void _identify() {
     final session = _sessionToken;
     final resuming =
-        resume && session != null && _lastSeq > 0 && !_freshSessionWanted;
+        resume && session != null && _lastSeq > 0 && _freshSessionAfter == null;
     final data = <String, dynamic>{
       'token': token,
       if (_lastSeq > 0) 'last_seq': _lastSeq,
@@ -750,7 +755,10 @@ class GatewayClient {
         _silenceBeforeReady = silence;
         // A new session, which says how a resuming identify went.
         _sessionToken = payload.data.sessionToken;
-        _freshSessionWanted = false;
+        // Only on a socket opened after wantFreshSession: see the field.
+        if (_freshSessionAfter case final after? when _connections > after) {
+          _freshSessionAfter = null;
+        }
         _resuming = false;
       }
 

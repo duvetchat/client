@@ -45,5 +45,6 @@
   "history_share": {
     "to_user_id": "11020202-0202-7002-8002-020202020202",
     "range": "s-string"
-  }
+  },
+  "default_sticker_id": null
 }

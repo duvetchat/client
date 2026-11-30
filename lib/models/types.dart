@@ -607,6 +607,11 @@ class GatewayMessage {
   final List<MessageReaction>? reactions;
   final String? stickerAttachmentId;
 
+  /// The default sticker it is, by its ID (`<pack>/<sticker>`, a
+  /// [DefaultSticker.id]); null when it isn't one. A message has one sticker at
+  /// most: this or [stickerAttachmentId].
+  final String? defaultStickerId;
+
   /// When it was pinned; null while it isn't. Events that create or edit a
   /// message leave it out.
   final DateTime? pinnedAt;
@@ -639,6 +644,7 @@ class GatewayMessage {
     this.attachments,
     this.reactions,
     this.stickerAttachmentId,
+    this.defaultStickerId,
     this.pinnedAt,
     this.flags = 0,
     this.components,
@@ -677,6 +683,7 @@ class GatewayMessage {
             ?.map((e) => MessageReaction.fromJson(e as Map<String, dynamic>))
             .toList(),
         stickerAttachmentId = j['sticker_attachment_id'] as String?,
+        defaultStickerId = j['default_sticker_id'] as String?,
         pinnedAt = _parseDate(j['pinned_at']),
         flags = j['flags'] as int? ?? 0,
         components = (j['components'] as List<dynamic>?)
@@ -708,6 +715,11 @@ class Message {
   final List<MessageReaction>? reactions;
   final String? stickerAttachmentId;
 
+  /// The default sticker it is, by its ID (`<pack>/<sticker>`, a
+  /// [DefaultSticker.id]); null when it isn't one. A message has one sticker at
+  /// most: this or [stickerAttachmentId].
+  final String? defaultStickerId;
+
   const Message({
     required this.id,
     required this.content,
@@ -724,6 +736,7 @@ class Message {
     this.attachments,
     this.reactions,
     this.stickerAttachmentId,
+    this.defaultStickerId,
   });
 
   Message.fromJson(Map<String, dynamic> j)
@@ -750,7 +763,8 @@ class Message {
         reactions = (j['reactions'] as List<dynamic>?)
             ?.map((e) => MessageReaction.fromJson(e as Map<String, dynamic>))
             .toList(),
-        stickerAttachmentId = j['sticker_attachment_id'] as String?;
+        stickerAttachmentId = j['sticker_attachment_id'] as String?,
+        defaultStickerId = j['default_sticker_id'] as String?;
 }
 
 // ---------------------------------------------------------------------------
@@ -1255,6 +1269,124 @@ class SpaceSticker {
 }
 
 // ---------------------------------------------------------------------------
+// Default stickers
+// ---------------------------------------------------------------------------
+
+/// The files a default sticker has, for each theme: [svg], its picture
+/// animated with CSS, which a browser plays; [webp], the same animation as an
+/// animated WebP, for what can't play an SVG's CSS; [still], its picture with
+/// reduced motion.
+enum DefaultStickerFormat { svg, webp, still }
+
+/// One format's file of a default sticker for each theme: its path on the API,
+/// with its version (`?v=`), which [DuvetRest.defaultStickerUrl] makes a URL.
+/// `light` is the picture for a light background, `dark` for a dark one.
+class DefaultStickerThemeFiles {
+  final String light;
+  final String dark;
+
+  const DefaultStickerThemeFiles({required this.light, required this.dark});
+
+  DefaultStickerThemeFiles.fromJson(Map<String, dynamic> j)
+      : light = j['light'] as String,
+        dark = j['dark'] as String;
+
+  /// The file for a dark background when [dark], else for a light one.
+  String of({required bool dark}) => dark ? this.dark : light;
+}
+
+/// A default sticker's files: [svg], its picture animated with CSS, which a
+/// browser plays; [webp], the same animation as an animated WebP, for what
+/// can't play an SVG's CSS; [still], its picture with reduced motion.
+class DefaultStickerFiles {
+  final DefaultStickerThemeFiles svg;
+  final DefaultStickerThemeFiles webp;
+  final DefaultStickerThemeFiles still;
+
+  const DefaultStickerFiles({
+    required this.svg,
+    required this.webp,
+    required this.still,
+  });
+
+  DefaultStickerFiles.fromJson(Map<String, dynamic> j)
+      : svg =
+            DefaultStickerThemeFiles.fromJson(j['svg'] as Map<String, dynamic>),
+        webp = DefaultStickerThemeFiles.fromJson(
+            j['webp'] as Map<String, dynamic>),
+        still = DefaultStickerThemeFiles.fromJson(
+            j['still'] as Map<String, dynamic>);
+}
+
+/// A default sticker: one the API ships, which anyone may send anywhere, in a
+/// room or a conversation, whatever Space they're in. A message names it by
+/// [id] (`<pack>/<sticker>`) in `default_sticker_id`; the ID names the sticker,
+/// not a theme, so each reader draws the picture for their own.
+class DefaultSticker {
+  final String id;
+  final String name;
+  final List<String> tags;
+  final DefaultStickerFiles files;
+
+  const DefaultSticker({
+    required this.id,
+    required this.name,
+    required this.tags,
+    required this.files,
+  });
+
+  DefaultSticker.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        tags = (j['tags'] as List<dynamic>? ?? []).cast<String>(),
+        files =
+            DefaultStickerFiles.fromJson(j['files'] as Map<String, dynamic>);
+}
+
+/// A set of default stickers.
+class DefaultStickerPack {
+  final String id;
+  final String name;
+  final List<DefaultSticker> stickers;
+
+  const DefaultStickerPack({
+    required this.id,
+    required this.name,
+    required this.stickers,
+  });
+
+  DefaultStickerPack.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        stickers = (j['stickers'] as List<dynamic>? ?? [])
+            .map((e) => DefaultSticker.fromJson(e as Map<String, dynamic>))
+            .toList();
+}
+
+/// Every default pack, as `GET /api/stickers/default` lists them
+/// ([DuvetRest.listDefaultStickers]).
+class DefaultStickerManifest {
+  final List<DefaultStickerPack> packs;
+
+  const DefaultStickerManifest({required this.packs});
+
+  DefaultStickerManifest.fromJson(Map<String, dynamic> j)
+      : packs = (j['packs'] as List<dynamic>? ?? [])
+            .map((e) => DefaultStickerPack.fromJson(e as Map<String, dynamic>))
+            .toList();
+
+  /// The sticker of [id], or null when no pack has it.
+  DefaultSticker? sticker(String id) {
+    for (final pack in packs) {
+      for (final s in pack.stickers) {
+        if (s.id == id) return s;
+      }
+    }
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Conversations / DMs
 // ---------------------------------------------------------------------------
 
@@ -1487,6 +1619,11 @@ class DirectMessage {
   final List<MessageReaction>? reactions;
   final String? stickerAttachmentId;
 
+  /// The default sticker it is, by its ID (`<pack>/<sticker>`, a
+  /// [DefaultSticker.id]); null when it isn't one. A message has one sticker at
+  /// most: this or [stickerAttachmentId].
+  final String? defaultStickerId;
+
   /// When it was pinned; null while it isn't. Events that create or edit a
   /// message leave it out.
   final DateTime? pinnedAt;
@@ -1538,6 +1675,7 @@ class DirectMessage {
     this.attachments,
     this.reactions,
     this.stickerAttachmentId,
+    this.defaultStickerId,
     this.pinnedAt,
     this.call,
     this.historyShare,
@@ -1577,6 +1715,7 @@ class DirectMessage {
             ?.map((e) => MessageReaction.fromJson(e as Map<String, dynamic>))
             .toList(),
         stickerAttachmentId = j['sticker_attachment_id'] as String?,
+        defaultStickerId = j['default_sticker_id'] as String?,
         pinnedAt = _parseDate(j['pinned_at']),
         call = j['call'] != null
             ? CallNotice.fromJson(j['call'] as Map<String, dynamic>)

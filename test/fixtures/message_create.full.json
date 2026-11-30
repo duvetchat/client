@@ -62,6 +62,7 @@
     "created_at": "2026-10-22T10:00:00.123456789Z"
   },
   "sticker_attachment_id": "11020202-0202-7002-8002-020202020202",
+  "default_sticker_id": "s-string",
   "embeds": [
     {
       "type": "s-string",

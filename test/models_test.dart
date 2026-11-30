@@ -182,6 +182,40 @@ void main() {
   group('room messages', () {
     // A room message always has its room.
     const room = ['room_id'];
+
+    test('a message\'s default sticker, null without one', () {
+      for (final name in [
+        'message_response',
+        'message_create',
+        'thread_message'
+      ]) {
+        expect(GatewayMessage.fromJson(_load(name, 'full')).defaultStickerId,
+            's-string',
+            reason: name);
+        expect(
+            GatewayMessage.fromJson(_variants(name, always: room)['nulls']!)
+                .defaultStickerId,
+            isNull,
+            reason: name);
+        // An API from before default stickers leaves it out.
+        expect(
+            GatewayMessage.fromJson(
+                    _without(_load(name, 'full'), 'default_sticker_id'))
+                .defaultStickerId,
+            isNull,
+            reason: name);
+      }
+      expect(
+          DirectMessage.fromJson(_load('dm_message_create', 'full'))
+              .defaultStickerId,
+          's-string');
+      expect(
+          Message.fromJson({
+            ..._load('message_model', 'full'),
+            'author_name': 'a',
+          }).defaultStickerId,
+          's-string');
+    });
     _parses('message_response', GatewayMessage.fromJson, always: room);
     _parses('thread_message', GatewayMessage.fromJson, always: room);
     _parses('message_create', GatewayMessage.fromJson, always: room);
@@ -405,6 +439,21 @@ void main() {
     _parses('invite_info', InviteInfo.fromJson);
     _parses('space_emoji', SpaceEmoji.fromJson);
     _parses('space_sticker', SpaceSticker.fromJson);
+    _parses('default_sticker_manifest', DefaultStickerManifest.fromJson);
+    test('a default sticker\'s files for each theme, found by its ID', () {
+      final m = DefaultStickerManifest.fromJson(
+          _load('default_sticker_manifest', 'full'));
+      final first = m.packs.first.stickers.first;
+      expect(m.sticker(first.id), same(first));
+      expect(m.sticker('nope/none'), isNull);
+      expect(first.files.svg.of(dark: true), first.files.svg.dark);
+      expect(first.files.still.of(dark: false), first.files.still.light);
+      // A sticker with no tags has an empty list.
+      final raw = ((_load('default_sticker_manifest', 'full')['packs'] as List)
+              .first['stickers'] as List)
+          .first as Map<String, dynamic>;
+      expect(DefaultSticker.fromJson({...raw, 'tags': null}).tags, isEmpty);
+    });
     _parses('webhook', Webhook.fromJson);
     _parses('webhook_create', WebhookCreateResponse.fromJson);
     _parses('space_member', SpaceMemberWithUser.fromJson);

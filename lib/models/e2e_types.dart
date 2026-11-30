@@ -622,8 +622,10 @@ class MemberAdded extends ConversationMember {
 // Messages
 
 /// An encrypted message as a device sends it: its MLS message, its nonce
-/// (a UUIDv4 in text), whom it mentions, what it replies to, its sticker, and
-/// the IDs its files go up with, in their order.
+/// (a UUIDv4 in text), whom it mentions, what it replies to, its sticker (a
+/// Space's, [stickerAttachmentId], or a default one, [defaultStickerId]: in the
+/// clear, beside the empty envelope of a sticker's message), and the IDs its
+/// files go up with, in their order.
 class EncryptedMessage {
   final String ciphertext;
   final String nonce;
@@ -631,6 +633,7 @@ class EncryptedMessage {
   final MessageReference? messageReference;
   final AllowedMentions? allowedMentions;
   final String? stickerAttachmentId;
+  final String? defaultStickerId;
   final List<String> attachmentIds;
 
   const EncryptedMessage({
@@ -640,8 +643,10 @@ class EncryptedMessage {
     this.messageReference,
     this.allowedMentions,
     this.stickerAttachmentId,
+    this.defaultStickerId,
     this.attachmentIds = const [],
-  });
+  }) : assert(stickerAttachmentId == null || defaultStickerId == null,
+            'a message has one sticker at most');
 
   Map<String, dynamic> toJson() => {
         'ciphertext': ciphertext,
@@ -653,6 +658,7 @@ class EncryptedMessage {
           'allowed_mentions': allowedMentions!.toJson(),
         if (stickerAttachmentId != null)
           'sticker_attachment_id': stickerAttachmentId,
+        if (defaultStickerId != null) 'default_sticker_id': defaultStickerId,
         if (attachmentIds.isNotEmpty) 'attachment_ids': attachmentIds,
       };
 }

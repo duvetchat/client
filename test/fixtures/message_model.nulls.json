@@ -26,5 +26,6 @@
   "epoch": null,
   "sender_device_id": null,
   "nonce": null,
-  "edited_at": null
+  "edited_at": null,
+  "default_sticker_id": null
 }

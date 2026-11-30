@@ -32,6 +32,7 @@
   },
   "type": 2,
   "sticker_attachment_id": null,
+  "default_sticker_id": null,
   "user": {
     "id": "11020202-0202-7002-8002-020202020202",
     "username": "s-string",

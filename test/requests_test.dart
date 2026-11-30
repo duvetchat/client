@@ -414,6 +414,27 @@ void main() {
           contains('name="default_sticker_id"\r\n\r\nghost/wave'));
     });
 
+    test('sendMessage with files carries a Space\'s sticker too', () async {
+      final dir = Directory.systemTemp.createTempSync('duvet_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/cat.png')..writeAsBytesSync([1, 2, 3]);
+      final c = _client((_) => _message);
+      await c.api
+          .sendMessage('r1', '', files: [file], stickerAttachmentId: 'st1');
+      final body = c.sent.single.request.body;
+      expect(body, contains('name="sticker_attachment_id"\r\n\r\nst1'));
+      expect(body, isNot(contains('name="default_sticker_id"')));
+    });
+
+    test('sendMessage sends one sticker at most', () async {
+      final c = _client((_) => _message);
+      await expectLater(
+          c.api.sendMessage('r1', '',
+              stickerAttachmentId: 'st1', defaultStickerId: 'ghost/wave'),
+          throwsA(isA<AssertionError>()));
+      expect(c.sent, isEmpty);
+    });
+
     test('a reply that doesn\'t mention its author: allowed_mentions',
         () async {
       final dir = Directory.systemTemp.createTempSync('duvet_test');
@@ -2743,6 +2764,16 @@ void main() {
         'default_sticker_id': 'ghost/lol',
       });
       expect(message.defaultStickerId, 'ghost/lol');
+    });
+
+    test('an encrypted message has one sticker at most', () {
+      expect(
+          () => EncryptedMessage(
+              ciphertext: 'ZW1wdHk=',
+              nonce: 'n3',
+              stickerAttachmentId: 'st1',
+              defaultStickerId: 'ghost/lol'),
+          throwsA(isA<AssertionError>()));
     });
 
     test('a message\'s sealed files go up in a form, each after its ID',

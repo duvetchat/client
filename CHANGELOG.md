@@ -6,6 +6,9 @@
   with `files` sent a multipart form that left its `embeds` out, so the message
   was posted without them, and nothing failed. Each embed now goes in an
   `embeds` field of the form, as JSON, the way the API binds a form's embeds.
+- **`onEvent`'s doc** (duvetchat/client#71) links to `GatewayManager.destroy`,
+  which ends the stream. It named a `destroy` that `GatewayEvents` doesn't
+  have, which `dart doc` warned of and showed without a link.
 
 ## 3.3.0 – 2026-11-30
 

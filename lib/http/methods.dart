@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert' show jsonEncode, jsonDecode;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart' show MediaType;
@@ -564,7 +565,9 @@ mixin RestMethods {
   }
 
   /// Sends a message to the room. With [files], it goes as a multipart form,
-  /// which carries no [embeds] or sticker.
+  /// which carries no [embeds]. Its sticker is a Space's
+  /// ([stickerAttachmentId]) or a default one ([defaultStickerId]), one at
+  /// most.
   ///
   /// A reply ([messageReference]) mentions the author of the message it
   /// replies to, unless [allowedMentions] says otherwise
@@ -582,6 +585,7 @@ mixin RestMethods {
     List<File>? files,
     List<Embed>? embeds,
     String? stickerAttachmentId,
+    String? defaultStickerId,
     void Function(int sent, int total)? onProgress,
     Future<void>? abortTrigger,
   }) async {
@@ -592,6 +596,7 @@ mixin RestMethods {
         files: files,
         embeds: embeds,
         stickerAttachmentId: stickerAttachmentId,
+        defaultStickerId: defaultStickerId,
         onProgress: onProgress,
         abortTrigger: abortTrigger);
     return GatewayMessage.fromJson(_decodeMap(response));
@@ -858,6 +863,48 @@ mixin RestMethods {
         await request('GET', '/api/users/@me/stickers', 'list my stickers');
     return _decodeList(response, SpaceSticker.fromJson);
   }
+
+  /// The default stickers: the packs the API ships, which anyone may send
+  /// anywhere, in a room or a conversation, whatever Space they're in
+  /// (`GET /api/stickers/default`, which needs no session). A message sends
+  /// one by its [DefaultSticker.id] ([sendMessage]'s `defaultStickerId`,
+  /// [EncryptedMessage.defaultStickerId]). Kept by clients: the API lets it be
+  /// cached for an hour.
+  Future<DefaultStickerManifest> listDefaultStickers() async {
+    final response =
+        await request('GET', '/api/stickers/default', 'list default stickers');
+    return DefaultStickerManifest.fromJson(_decodeMap(response));
+  }
+
+  /// The URL of [sticker]'s picture for a dark background when [dark], else
+  /// for a light one, in [format] (`/stickers/<pack>/<sticker>/<file>?v=…`,
+  /// which needs no session and never changes: a client may keep it for good).
+  Uri defaultStickerUrl(DefaultSticker sticker,
+          {required bool dark,
+          DefaultStickerFormat format = DefaultStickerFormat.svg}) =>
+      router.urlFromPath(_defaultStickerFiles(sticker, format).of(dark: dark),
+          root: true);
+
+  /// The bytes of [sticker]'s picture, as [defaultStickerUrl] names it: what a
+  /// client draws from memory, an SVG (which a browser plays) or a WebP.
+  Future<Uint8List> fetchDefaultSticker(DefaultSticker sticker,
+      {required bool dark,
+      DefaultStickerFormat format = DefaultStickerFormat.svg}) async {
+    final response = await request(
+        'GET',
+        _defaultStickerFiles(sticker, format).of(dark: dark),
+        'fetch default sticker',
+        root: true);
+    return response.bodyBytes;
+  }
+
+  DefaultStickerThemeFiles _defaultStickerFiles(
+          DefaultSticker sticker, DefaultStickerFormat format) =>
+      switch (format) {
+        DefaultStickerFormat.svg => sticker.files.svg,
+        DefaultStickerFormat.webp => sticker.files.webp,
+        DefaultStickerFormat.still => sticker.files.still,
+      };
 
   /// [onProgress] gets the bytes of the request sent so far, and their total.
   Future<SpaceSticker> createSticker(String spaceId, String name, File file,
@@ -1562,8 +1609,8 @@ mixin RestMethods {
   /// which only its owner may do. The new owner becomes an admin, and the old
   /// one stays one. Its members get TEAM_UPDATE.
   Future<Team> transferTeamOwnership(String teamId, String userId) async {
-    final response = await request('PUT', '/api/users/@me/teams/$teamId/owner',
-        'transfer team ownership',
+    final response = await request(
+        'PUT', '/api/users/@me/teams/$teamId/owner', 'transfer team ownership',
         json: {'user_id': userId});
     return Team.fromJson(_decodeMap(response));
   }
@@ -1868,9 +1915,13 @@ mixin RestMethods {
     List<File>? files,
     List<Embed>? embeds,
     String? stickerAttachmentId,
+    String? defaultStickerId,
     void Function(int sent, int total)? onProgress,
     Future<void>? abortTrigger,
   }) async {
+    assert(
+        (stickerAttachmentId ?? '').isEmpty || (defaultStickerId ?? '').isEmpty,
+        'a message has one sticker at most');
     if (files != null && files.isNotEmpty) {
       return request('POST', path, 'send message',
           fields: {
@@ -1881,6 +1932,10 @@ mixin RestMethods {
             // A JSON string, as message_reference.
             if (allowedMentions != null)
               'allowed_mentions': jsonEncode(allowedMentions.toJson()),
+            if (stickerAttachmentId != null && stickerAttachmentId.isNotEmpty)
+              'sticker_attachment_id': stickerAttachmentId,
+            if (defaultStickerId != null && defaultStickerId.isNotEmpty)
+              'default_sticker_id': defaultStickerId,
           },
           files: [
             for (final f in files) await _filePart('files', f),
@@ -1900,6 +1955,8 @@ mixin RestMethods {
             'embeds': embeds.map((e) => e.toJson()).toList(),
           if (stickerAttachmentId != null && stickerAttachmentId.isNotEmpty)
             'sticker_attachment_id': stickerAttachmentId,
+          if (defaultStickerId != null && defaultStickerId.isNotEmpty)
+            'default_sticker_id': defaultStickerId,
         },
         onProgress: onProgress,
         abortTrigger: abortTrigger);

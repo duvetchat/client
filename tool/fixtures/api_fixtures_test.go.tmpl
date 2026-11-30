@@ -11,6 +11,7 @@ import (
 	cmds "github.com/duvetchat/api/internal/domain/commands"
 	ev "github.com/duvetchat/api/internal/domain/events"
 	model "github.com/duvetchat/api/internal/domain/model"
+	stickers "github.com/duvetchat/api/internal/domain/stickers"
 	ser "github.com/duvetchat/api/internal/http/serializers"
 	svc "github.com/duvetchat/api/internal/services"
 )
@@ -44,6 +45,8 @@ func TestWriteFixtures(t *testing.T) {
 	w("invite_link", of[q.InviteLink])
 	w("space_emoji", of[q.SpaceEmoji])
 	w("space_sticker", of[q.SpaceSticker])
+	// GET /api/stickers/default: the default packs, which anyone may send anywhere.
+	w("default_sticker_manifest", of[stickers.Manifest])
 	w("webhook", of[q.Webhook])
 	w("webhook_create", func(mode variant) any {
 		return map[string]any{"webhook": of[q.Webhook](mode), "token": "tok"}

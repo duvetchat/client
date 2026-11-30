@@ -374,6 +374,13 @@ void main() {
       });
     });
 
+    test('sendMessage sends a default sticker by its ID', () async {
+      final c = _client((_) => _message);
+      await c.api.sendMessage('r1', '', defaultStickerId: 'ghost/wave');
+      expect(c.sent.single.json,
+          {'content': '', 'default_sticker_id': 'ghost/wave'});
+    });
+
     test('sendMessage with files sends a multipart form', () async {
       final dir = Directory.systemTemp.createTempSync('duvet_test');
       addTearDown(() => dir.deleteSync(recursive: true));
@@ -394,6 +401,38 @@ void main() {
       expect(body, contains('name="files"; filename="cat.png"'));
       expect(body, contains('content-type: image/png'));
       expect(body, isNot(contains('name="reference"')));
+    });
+
+    test('sendMessage with files carries its sticker in the form', () async {
+      final dir = Directory.systemTemp.createTempSync('duvet_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/cat.png')..writeAsBytesSync([1, 2, 3]);
+      final c = _client((_) => _message);
+      await c.api
+          .sendMessage('r1', '', files: [file], defaultStickerId: 'ghost/wave');
+      expect(c.sent.single.request.body,
+          contains('name="default_sticker_id"\r\n\r\nghost/wave'));
+    });
+
+    test('sendMessage with files carries a Space\'s sticker too', () async {
+      final dir = Directory.systemTemp.createTempSync('duvet_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/cat.png')..writeAsBytesSync([1, 2, 3]);
+      final c = _client((_) => _message);
+      await c.api
+          .sendMessage('r1', '', files: [file], stickerAttachmentId: 'st1');
+      final body = c.sent.single.request.body;
+      expect(body, contains('name="sticker_attachment_id"\r\n\r\nst1'));
+      expect(body, isNot(contains('name="default_sticker_id"')));
+    });
+
+    test('sendMessage sends one sticker at most', () async {
+      final c = _client((_) => _message);
+      await expectLater(
+          c.api.sendMessage('r1', '',
+              stickerAttachmentId: 'st1', defaultStickerId: 'ghost/wave'),
+          throwsA(isA<AssertionError>()));
+      expect(c.sent, isEmpty);
     });
 
     test('a reply that doesn\'t mention its author: allowed_mentions',
@@ -768,6 +807,77 @@ void main() {
       ]);
     });
 
+    final wave = DefaultSticker.fromJson({
+      'id': 'ghost/wave',
+      'name': 'Ghost waving',
+      'tags': ['hi'],
+      'files': {
+        for (final (format, suffix) in [
+          ('svg', '.svg'),
+          ('webp', '.webp'),
+          ('still', '.still.webp')
+        ])
+          format: {
+            'light': '/stickers/ghost/wave/light$suffix?v=1',
+            'dark': '/stickers/ghost/wave/dark$suffix?v=2',
+          },
+      },
+    });
+
+    test('listDefaultStickers asks for the default packs', () async {
+      final c = _client((_) => {
+            'packs': [
+              {
+                'id': 'ghost',
+                'name': 'Duvet ghost',
+                'stickers': [
+                  {
+                    'id': wave.id,
+                    'name': wave.name,
+                    'tags': wave.tags,
+                    'files': {
+                      for (final f in ['svg', 'webp', 'still'])
+                        f: {'light': '/l', 'dark': '/d'},
+                    },
+                  }
+                ],
+              }
+            ],
+          });
+      final manifest = await c.api.listDefaultStickers();
+      expect(manifest.sticker('ghost/wave')?.name, 'Ghost waving');
+      expect(c.sent.single.path, '/api/stickers/default');
+      expect(c.sent.single.method, 'GET');
+    });
+
+    test('defaultStickerUrl is the file for the theme and format, outside /api',
+        () {
+      final c = _client((_) => null);
+      expect(c.api.defaultStickerUrl(wave, dark: true).toString(),
+          'https://api.duvet.chat/stickers/ghost/wave/dark.svg?v=2');
+      expect(
+          c.api
+              .defaultStickerUrl(wave,
+                  dark: false, format: DefaultStickerFormat.webp)
+              .toString(),
+          'https://api.duvet.chat/stickers/ghost/wave/light.webp?v=1');
+      expect(
+          c.api
+              .defaultStickerUrl(wave,
+                  dark: true, format: DefaultStickerFormat.still)
+              .path,
+          '/stickers/ghost/wave/dark.still.webp');
+    });
+
+    test('fetchDefaultSticker gets the file\'s bytes', () async {
+      final c = _client((_) => http.Response.bytes([60, 115, 118, 103], 200,
+          headers: {'content-type': 'image/svg+xml'}));
+      final bytes = await c.api.fetchDefaultSticker(wave, dark: false);
+      expect(bytes, [60, 115, 118, 103]);
+      expect(c.sent.single.request.url.toString(),
+          'https://api.duvet.chat/stickers/ghost/wave/light.svg?v=1');
+    });
+
     test('emojiImageUrl is the API\'s /emojis/<id>, outside /api', () {
       final c = _client((_) => null);
       expect(c.api.emojiImageUrl('e1').toString(),
@@ -1103,14 +1213,14 @@ void main() {
             status));
         await expectLater(
             c.api.deleteAccount('pw'),
-            throwsA(isA<DuvetLeaveRefusedException>()
-                .having((e) => (e.statusCode, e.conversationId),
-                    'statusCode and conversationId', (status, 'c1'))));
+            throwsA(isA<DuvetLeaveRefusedException>().having(
+                (e) => (e.statusCode, e.conversationId),
+                'statusCode and conversationId',
+                (status, 'c1'))));
       }
     });
 
-    test('a wrong password and an unlisted device stay as they were',
-        () async {
+    test('a wrong password and an unlisted device stay as they were', () async {
       final c = _client((r) => r.path == '/api/users/@me'
           ? http.Response('{"error":"invalid password"}', 400)
           : null);
@@ -2637,6 +2747,33 @@ void main() {
       });
       expect(c.sent[4].query, isEmpty);
       expect(gone, ['m0', 'm1']);
+    });
+
+    test('a default sticker goes in the clear beside the empty envelope',
+        () async {
+      final c = e2e((_) => {...sentMessage, 'default_sticker_id': 'ghost/lol'});
+      final message = await c.e2e.sendMessage(
+          'c1',
+          const EncryptedMessage(
+              ciphertext: 'ZW1wdHk=',
+              nonce: 'n2',
+              defaultStickerId: 'ghost/lol'));
+      expect(c.sent.single.json, {
+        'ciphertext': 'ZW1wdHk=',
+        'nonce': 'n2',
+        'default_sticker_id': 'ghost/lol',
+      });
+      expect(message.defaultStickerId, 'ghost/lol');
+    });
+
+    test('an encrypted message has one sticker at most', () {
+      expect(
+          () => EncryptedMessage(
+              ciphertext: 'ZW1wdHk=',
+              nonce: 'n3',
+              stickerAttachmentId: 'st1',
+              defaultStickerId: 'ghost/lol'),
+          throwsA(isA<AssertionError>()));
     });
 
     test('a message\'s sealed files go up in a form, each after its ID',

@@ -565,7 +565,9 @@ mixin RestMethods {
   }
 
   /// Sends a message to the room. With [files], it goes as a multipart form,
-  /// which carries no [embeds] or sticker.
+  /// which carries no [embeds]. Its sticker is a Space's
+  /// ([stickerAttachmentId]) or a default one ([defaultStickerId]), one at
+  /// most.
   ///
   /// A reply ([messageReference]) mentions the author of the message it
   /// replies to, unless [allowedMentions] says otherwise
@@ -1930,6 +1932,10 @@ mixin RestMethods {
             // A JSON string, as message_reference.
             if (allowedMentions != null)
               'allowed_mentions': jsonEncode(allowedMentions.toJson()),
+            if (stickerAttachmentId != null && stickerAttachmentId.isNotEmpty)
+              'sticker_attachment_id': stickerAttachmentId,
+            if (defaultStickerId != null && defaultStickerId.isNotEmpty)
+              'default_sticker_id': defaultStickerId,
           },
           files: [
             for (final f in files) await _filePart('files', f),

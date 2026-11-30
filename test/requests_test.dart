@@ -403,6 +403,17 @@ void main() {
       expect(body, isNot(contains('name="reference"')));
     });
 
+    test('sendMessage with files carries its sticker in the form', () async {
+      final dir = Directory.systemTemp.createTempSync('duvet_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/cat.png')..writeAsBytesSync([1, 2, 3]);
+      final c = _client((_) => _message);
+      await c.api
+          .sendMessage('r1', '', files: [file], defaultStickerId: 'ghost/wave');
+      expect(c.sent.single.request.body,
+          contains('name="default_sticker_id"\r\n\r\nghost/wave'));
+    });
+
     test('a reply that doesn\'t mention its author: allowed_mentions',
         () async {
       final dir = Directory.systemTemp.createTempSync('duvet_test');

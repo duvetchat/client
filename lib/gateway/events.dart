@@ -1,12 +1,15 @@
 // this was also largely inspired by Nyxx
 
+/// @docImport 'package:duvet_client/gateway/manager.dart';
+library;
+
 import 'dart:async';
 import 'package:duvet_client/models/types.dart';
 import 'package:duvet_client/utils/extensions.dart';
 
 mixin GatewayEvents {
   /// Unified broadcast stream of every [GatewayEventPayload] received across
-  /// all shards. Never completes until [destroy] is called.
+  /// all shards. Never completes until [GatewayManager.destroy] is called.
   Stream<GatewayEventPayload> get onEvent;
 
   /// Returns a [StreamSubscription] filtered to payloads of type [T].

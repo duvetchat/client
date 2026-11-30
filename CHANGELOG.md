@@ -1,3 +1,12 @@
+## Unreleased
+
+### Fixed
+
+- **A message's embeds sent with files** (duvetchat/client#70): `sendMessage`
+  with `files` sent a multipart form that left its `embeds` out, so the message
+  was posted without them, and nothing failed. Each embed now goes in an
+  `embeds` field of the form, as JSON, the way the API binds a form's embeds.
+
 ## 3.3.0 – 2026-11-30
 
 ### Added

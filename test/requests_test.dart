@@ -403,6 +403,25 @@ void main() {
       expect(body, isNot(contains('name="reference"')));
     });
 
+    test('sendMessage with files carries its embeds, one a field', () async {
+      final dir = Directory.systemTemp.createTempSync('duvet_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/cat.png')..writeAsBytesSync([1, 2, 3]);
+      final c = _client((_) => _message);
+      await c.api.sendMessage('r1', 'look', files: [
+        file
+      ], embeds: [
+        const Embed(title: 'a title'),
+        const Embed(description: 'the second'),
+      ]);
+      final body = c.sent.single.request.body;
+      final first = body.indexOf('name="embeds"\r\n\r\n{"title":"a title"}');
+      final second =
+          body.indexOf('name="embeds"\r\n\r\n{"description":"the second"}');
+      expect(first, isNonNegative);
+      expect(second, greaterThan(first));
+    });
+
     test('sendMessage with files carries its sticker in the form', () async {
       final dir = Directory.systemTemp.createTempSync('duvet_test');
       addTearDown(() => dir.deleteSync(recursive: true));

@@ -565,9 +565,9 @@ mixin RestMethods {
   }
 
   /// Sends a message to the room. With [files], it goes as a multipart form,
-  /// which carries no [embeds]. Its sticker is a Space's
-  /// ([stickerAttachmentId]) or a default one ([defaultStickerId]), one at
-  /// most.
+  /// each of its [embeds] in an `embeds` field as JSON. Its sticker is a
+  /// Space's ([stickerAttachmentId]) or a default one ([defaultStickerId]),
+  /// one at most.
   ///
   /// A reply ([messageReference]) mentions the author of the message it
   /// replies to, unless [allowedMentions] says otherwise
@@ -1932,6 +1932,9 @@ mixin RestMethods {
             // A JSON string, as message_reference.
             if (allowedMentions != null)
               'allowed_mentions': jsonEncode(allowedMentions.toJson()),
+            // One embed as JSON per field, as the API binds a form's.
+            if (embeds != null && embeds.isNotEmpty)
+              'embeds': [for (final e in embeds) jsonEncode(e.toJson())],
             if (stickerAttachmentId != null && stickerAttachmentId.isNotEmpty)
               'sticker_attachment_id': stickerAttachmentId,
             if (defaultStickerId != null && defaultStickerId.isNotEmpty)

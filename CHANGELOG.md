@@ -2,8 +2,9 @@
 
 ### Added
 
-- **Default stickers**: the packs the API ships, which anyone may send
-  anywhere, in a room or a conversation, whatever Space they're in.
+- **Default stickers** (duvetchat/client#69), which the API has since
+  duvetchat/api#454: the packs it ships, which anyone may send anywhere, in a
+  room or a conversation, whatever Space they're in.
   - `listDefaultStickers()` (`GET /api/stickers/default`, no session needed)
     gives a `DefaultStickerManifest`: its `DefaultStickerPack`s, and each
     `DefaultSticker`'s `id` (`<pack>/<sticker>`, what a message names it by),
@@ -23,6 +24,13 @@
     send one. In a conversation it goes in the clear beside the empty
     envelope, as a Space's sticker does. The API refuses an unknown one, and
     one with a Space's sticker beside it, with a 400.
+
+### Fixed
+
+- **A sticker sent with files** (duvetchat/client#69): `sendMessage` with
+  `files` put no sticker in its form, so a Space's sticker sent with files
+  was posted without it, and nothing failed. The form carries
+  `stickerAttachmentId` or `defaultStickerId` now.
 
 ## 3.2.0 – 2026-11-29
 

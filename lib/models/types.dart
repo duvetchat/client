@@ -1279,7 +1279,7 @@ class SpaceSticker {
 enum DefaultStickerFormat { svg, webp, still }
 
 /// One format's file of a default sticker for each theme: its path on the API,
-/// with its version (`?v=`), which [DuvetRest.defaultStickerUrl] makes a URL.
+/// with its version (`?v=`), which [RestMethods.defaultStickerUrl] makes a URL.
 /// `light` is the picture for a light background, `dark` for a dark one.
 class DefaultStickerThemeFiles {
   final String light;
@@ -1364,7 +1364,7 @@ class DefaultStickerPack {
 }
 
 /// Every default pack, as `GET /api/stickers/default` lists them
-/// ([DuvetRest.listDefaultStickers]).
+/// ([RestMethods.listDefaultStickers]).
 class DefaultStickerManifest {
   final List<DefaultStickerPack> packs;
 

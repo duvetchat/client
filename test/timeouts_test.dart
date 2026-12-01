@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:duvet_client/duvet.dart';
 import 'package:duvet_client/http/router.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
 const _time = '2026-10-23T09:00:00.123456Z';
@@ -219,5 +220,30 @@ void main() {
           api.request('POST', '/api/rooms/r1/messages', 'upload', files: files),
           throwsA(isA<TimeoutException>()));
     });
+  });
+
+  test('a transfer\'s start and a bucket\'s deletion with its files wait past '
+      'requestTimeout', () async {
+    // The API answers them once it has probed the buckets, or deleted each
+    // file: later than it answers anything else.
+    final transfer =
+        File('test/fixtures/storage_transfer_update_event.full.json')
+            .readAsStringSync();
+    final api = RestClient(
+        MockClient((request) async {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          return http.Response(request.method == 'POST' ? transfer : '', 200);
+        }),
+        token: 'tok',
+        requestTimeout: const Duration(milliseconds: 100));
+    await api.createMyTransfer(
+        const CreateTransferPayload(source: 'default', target: 'b1'));
+    await api.createSpaceTransfer(
+        's1', const CreateTransferPayload(source: 'b1', target: 'b2'));
+    await api.deleteMyBucket('b1', deleteFiles: true);
+    await api.deleteSpaceBucket('s1', 'b2', deleteFiles: true);
+    // Without its files, a deletion keeps the usual limit.
+    await expectLater(
+        api.deleteMyBucket('b1'), throwsA(isA<TimeoutException>()));
   });
 }

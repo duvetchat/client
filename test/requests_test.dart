@@ -1718,15 +1718,15 @@ void main() {
             'phone': null,
             'avatar': null,
             'banner': null,
-            'custom': '',
+            'bio': null,
             'created_at': _time,
             'updated_at': _time,
           });
       await c.api.updateUser(username: 'me');
       await c.api.updateUser(clearAlias: true);
-      await c.api.updateUser(alias: 'Me', custom: 'Hi 👋');
+      await c.api.updateUser(alias: 'Me', bio: 'Hi 👋');
       // An empty bio clears it; left out, it stays.
-      await c.api.updateUser(custom: '');
+      await c.api.updateUser(bio: '');
       await c.api.updateUser(clearAvatar: true);
       await c.api.updateUser(clearBanner: true);
       await c.api.updateUser(avatar: 'a.png', banner: 'b.png');
@@ -1735,8 +1735,8 @@ void main() {
       await c.api.updateUser(statusEmoji: '');
       expect(c.sent[0].json, {'username': 'me'});
       expect(c.sent[1].json, {'alias': null});
-      expect(c.sent[2].json, {'alias': 'Me', 'custom': 'Hi 👋'});
-      expect(c.sent[3].json, {'custom': ''});
+      expect(c.sent[2].json, {'alias': 'Me', 'bio': 'Hi 👋'});
+      expect(c.sent[3].json, {'bio': ''});
       expect(c.sent[4].json, {'avatar': null});
       expect(c.sent[5].json, {'banner': null});
       expect(c.sent[6].json, {'avatar': 'a.png', 'banner': 'b.png'});
@@ -1749,7 +1749,7 @@ void main() {
             'id': 'u1',
             'username': 'me',
             'email_verified': true,
-            'custom': '',
+            'bio': null,
             'status': 2,
             'created_at': _time,
             'updated_at': _time,
@@ -1792,6 +1792,175 @@ void main() {
       expect(progress.last, (total, total));
       expect(body, contains('name="avatar"; filename="me.jpg"'));
       expect(body, contains('content-type: image/jpeg'));
+    });
+  });
+
+  group('storage', () {
+    // A transfer and one of its files, as the API's own types write them.
+    Map<String, dynamic> fixture(String name) => jsonDecode(
+            File('test/fixtures/$name.full.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final transfer = fixture('storage_transfer_update_event');
+    final file = fixture('storage_transfer_file_row');
+    // A transfer's routes answer it, a list of them or a page of its files.
+    Object? reply(Sent s) => switch ((s.method, s.path.split('/').last)) {
+          (_, 'files') => [file],
+          (_, 'cancel') => null,
+          ('GET', 'transfers') => [transfer],
+          _ => transfer,
+        };
+
+    test('the attachment lists narrow to one storage with bucket', () async {
+      final c = _client((_) => []);
+      await c.api.getMyAttachments();
+      await c.api.getMyAttachments(bucket: 'default');
+      await c.api.getMyAttachments(bucket: 'b1');
+      await c.api.getSpaceAttachments('s1');
+      await c.api.getSpaceAttachments('s1', bucket: 'b2');
+      expect(c.sent.map((s) => '${s.method} ${s.path}'), [
+        ...List.filled(3, 'GET /api/users/@me/attachments'),
+        ...List.filled(2, 'GET /api/spaces/s1/attachments'),
+      ]);
+      expect(c.sent.map((s) => s.query), [
+        <String, List<String>>{},
+        {
+          'bucket': ['default']
+        },
+        {
+          'bucket': ['b1']
+        },
+        <String, List<String>>{},
+        {
+          'bucket': ['b2']
+        },
+      ]);
+    });
+
+    test('a bucket\'s deletion takes its files only when asked', () async {
+      final c = _client((_) => null);
+      await c.api.deleteMyBucket('b1');
+      await c.api.deleteMyBucket('b1', deleteFiles: true);
+      await c.api.deleteSpaceBucket('s1', 'b2');
+      await c.api.deleteSpaceBucket('s1', 'b2', deleteFiles: true);
+      expect(c.sent.map((s) => '${s.method} ${s.path}'), [
+        ...List.filled(2, 'DELETE /api/users/@me/buckets/b1'),
+        ...List.filled(2, 'DELETE /api/spaces/s1/buckets/b2'),
+      ]);
+      expect(c.sent.map((s) => s.query), [
+        <String, List<String>>{},
+        {
+          'delete_files': ['true']
+        },
+        <String, List<String>>{},
+        {
+          'delete_files': ['true']
+        },
+      ]);
+      expect(c.sent.map((s) => s.request.body), everyElement(isEmpty));
+    });
+
+    test('a user\'s transfers: started, listed, read, paged and cancelled',
+        () async {
+      final c = _client(reply);
+      final started = await c.api.createMyTransfer(const CreateTransferPayload(
+          source: 'default',
+          target: 'b1',
+          kinds: [StorageTransferKind.image, StorageTransferKind.other]));
+      final latest = await c.api.getMyTransfers();
+      final one = await c.api.getMyTransfer('t1');
+      final page = await c.api.getMyTransferFiles('t1');
+      await c.api.getMyTransferFiles('t1',
+          status: StorageTransferFileStatus.failed, after: 'a1', limit: 1000);
+      await c.api.cancelMyTransfer('t1');
+      expect(c.sent.map((s) => '${s.method} ${s.path}'), [
+        'POST /api/users/@me/storage/transfers',
+        'GET /api/users/@me/storage/transfers',
+        'GET /api/users/@me/storage/transfers/t1',
+        ...List.filled(2, 'GET /api/users/@me/storage/transfers/t1/files'),
+        'POST /api/users/@me/storage/transfers/t1/cancel',
+      ]);
+      expect(c.sent[0].json, {
+        'source': 'default',
+        'target': 'b1',
+        'kinds': ['image', 'other'],
+        'keep_source': false,
+      });
+      // The API's page unless told: 100 files from the first, in any status.
+      expect(c.sent[3].query, isEmpty);
+      expect(c.sent[4].query, {
+        'status': ['4'],
+        'after': ['a1'],
+        'limit': ['1000'],
+      });
+      expect(c.sent[5].request.body, isEmpty);
+      expect([started.id, latest.single.id, one.id],
+          everyElement(transfer['id']));
+      expect((page.single.attachmentId, page.single.error),
+          (file['attachment_id'], file['error']));
+    });
+
+    test('a space\'s transfers: started, listed, read, paged and cancelled',
+        () async {
+      final c = _client(reply);
+      final started = await c.api.createSpaceTransfer(
+          's1',
+          const CreateTransferPayload(
+              source: 'b1',
+              target: 'b2',
+              attachmentIds: ['a1', 'a2'],
+              keepSource: true));
+      final latest = await c.api.getSpaceTransfers('s1');
+      final one = await c.api.getSpaceTransfer('s1', 't1');
+      final page = await c.api.getSpaceTransferFiles('s1', 't1');
+      await c.api.getSpaceTransferFiles('s1', 't1',
+          status: StorageTransferFileStatus.skipped, after: 'a1', limit: 10);
+      await c.api.cancelSpaceTransfer('s1', 't1');
+      expect(c.sent.map((s) => '${s.method} ${s.path}'), [
+        'POST /api/spaces/s1/storage/transfers',
+        'GET /api/spaces/s1/storage/transfers',
+        'GET /api/spaces/s1/storage/transfers/t1',
+        ...List.filled(2, 'GET /api/spaces/s1/storage/transfers/t1/files'),
+        'POST /api/spaces/s1/storage/transfers/t1/cancel',
+      ]);
+      expect(c.sent[0].json, {
+        'source': 'b1',
+        'target': 'b2',
+        'attachment_ids': ['a1', 'a2'],
+        'keep_source': true,
+      });
+      expect(c.sent[3].query, isEmpty);
+      expect(c.sent[4].query, {
+        'status': ['3'],
+        'after': ['a1'],
+        'limit': ['10'],
+      });
+      expect(c.sent[5].request.body, isEmpty);
+      expect([started.id, latest.single.id, one.id],
+          everyElement(transfer['id']));
+      expect(page.single.sizeBytes, file['size_bytes']);
+    });
+
+    test('a transfer that doesn\'t fit is a DuvetNotEnoughRoomException',
+        () async {
+      final body =
+          File('test/fixtures/not_enough_room.full.json').readAsStringSync();
+      final c = _client((_) => http.Response(body, 413));
+      await expectLater(
+          c.api.createMyTransfer(
+              const CreateTransferPayload(source: 'default', target: 'b1')),
+          throwsA(isA<DuvetNotEnoughRoomException>()
+              .having((e) => e.missingBytes, 'missingBytes', 2)
+              .having((e) => (e.statusCode, e.body), 'status and body',
+                  (413, body))));
+      // Any other 413, a body over the API's limit, reads as before.
+      const tooLarge = '{"error":"the request body is over 32 MiB"}';
+      final other = _client((_) => http.Response(tooLarge, 413));
+      await expectLater(
+          other.api.createSpaceTransfer(
+              's1', const CreateTransferPayload(source: 'b1', target: 'b2')),
+          throwsA(isA<DuvetApiException>()
+              .having((e) => e.runtimeType, 'type', DuvetApiException)
+              .having((e) => e.body, 'body', tooLarge)));
     });
   });
 

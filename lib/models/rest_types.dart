@@ -363,6 +363,95 @@ class StorageTransfer {
         updatedAt = DateTime.parse(j['updated_at'] as String);
 }
 
+/// The values [StorageTransferFile.status] takes.
+abstract final class StorageTransferFileStatus {
+  /// Not reached yet.
+  static const pending = 0;
+
+  /// Being copied: after a restart of the API, it's copied again.
+  static const copying = 1;
+
+  /// In the target.
+  static const moved = 2;
+
+  /// Left where it was: deleted meanwhile, moved by something else, or too
+  /// large for the target.
+  static const skipped = 3;
+
+  /// Not copied: [StorageTransferFile.error] says why.
+  static const failed = 4;
+}
+
+/// One of a [StorageTransfer]'s files, as a page of them lists it
+/// (`getMyTransferFiles`, `getSpaceTransferFiles`).
+class StorageTransferFile {
+  final String attachmentId;
+  final String filename;
+  final int sizeBytes;
+
+  /// A [StorageTransferFileStatus].
+  final int status;
+
+  /// Why it was skipped or failed (`deleted`, `too large for the target`);
+  /// null otherwise.
+  final String? error;
+
+  const StorageTransferFile({
+    required this.attachmentId,
+    required this.filename,
+    required this.sizeBytes,
+    required this.status,
+    this.error,
+  });
+
+  StorageTransferFile.fromJson(Map<String, dynamic> j)
+      : attachmentId = j['attachment_id'] as String,
+        filename = j['filename'] as String,
+        sizeBytes = j['size_bytes'] as int,
+        status = j['status'] as int,
+        error = j['error'] as String?;
+}
+
+/// What a file is, by its media type, for a transfer of only some kinds
+/// ([CreateTransferPayload.kinds]): [other] is anything that isn't an image,
+/// a video or audio.
+enum StorageTransferKind { image, video, audio, other }
+
+/// A storage transfer to start (`createMyTransfer`, `createSpaceTransfer`):
+/// its owner's files move from [source] to [target], each `"default"`, a
+/// user's default storage (a space has none), or one of the owner's buckets,
+/// by its ID. With neither [attachmentIds] nor [kinds], an empty one being
+/// none, it takes every file in the source.
+class CreateTransferPayload {
+  final String source;
+  final String target;
+
+  /// The files to move, 1000 at most, each in the source. Not with [kinds].
+  final List<String>? attachmentIds;
+
+  /// The kinds of the source's files to move. Not with [attachmentIds].
+  final List<StorageTransferKind>? kinds;
+
+  /// The originals stay in the source, which has to be a bucket.
+  final bool keepSource;
+
+  const CreateTransferPayload({
+    required this.source,
+    required this.target,
+    this.attachmentIds,
+    this.kinds,
+    this.keepSource = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'source': source,
+        'target': target,
+        if (attachmentIds != null) 'attachment_ids': attachmentIds,
+        if (kinds != null) 'kinds': [for (final k in kinds!) k.name],
+        'keep_source': keepSource,
+      };
+}
+
 /// What creating or updating a [StorageBucket] takes.
 class BucketPayload {
   final String name;

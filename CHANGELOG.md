@@ -1,5 +1,59 @@
 ## Unreleased
 
+### Breaking changes
+
+- **The bio is `bio`** (duvetchat/client#75), as the API names it since
+  duvetchat/api#466, which sends and reads `custom` no more: with it, every
+  user read with an empty bio, and `updateUser(custom:)` set nothing.
+  - `custom` gives way to `bio` on `GatewayUser`, `ConversationUser`,
+    `UserMeResult` and `UserUpdateEvent` (USER_UPDATE): a `String?`, null
+    when the user has none, where `custom` was an empty string. A null
+    `UserUpdateEvent.bio` is a bio cleared, no longer an API that left it
+    out.
+  - `updateUser(custom:)` gives way to `updateUser(bio:)`, which sends `bio`:
+    left out it stays, and an empty one clears it, as `statusText` does.
+
+  Code that reads `custom`, or passes it to a constructor or to `updateUser`,
+  has to name `bio`.
+- `getMyAttachments` and `getSpaceAttachments` take `bucket`, and
+  `deleteMyBucket` and `deleteSpaceBucket` take `deleteFiles` (see "Added"):
+  a class that overrides any of them has to take it too.
+
+### Added
+
+- **Storage transfers, a storage's files, and a bucket deleted with its
+  files** (duvetchat/client#76), which the API has had since 2026-10-22: the
+  calls the desktop manages storage with. A bot gets a 403 from them all.
+  - `createMyTransfer(data)` and `createSpaceTransfer(spaceId, data)` start
+    moving an owner's files from one of its storages to another, as a
+    `CreateTransferPayload` says: its `source` and `target`, each `"default"`
+    (a user's default storage; a space has none) or a bucket's ID, and the
+    `attachmentIds` (1000 at most) or the `kinds` (`StorageTransferKind`) to
+    move, with neither every file in the source, and `keepSource`. They
+    answer the `StorageTransfer`, queued, whose STORAGE_TRANSFER_UPDATEs
+    follow it, and wait up to 60 s for it (`requestTimeout` when longer), as
+    the API probes the buckets first. A space's takes Manage Space
+    Attachments besides Manage Space Buckets, as its originals are deleted.
+  - A transfer whose files don't fit in its target is a
+    `DuvetNotEnoughRoomException`, the API's 413, with the bytes it's short
+    (`missingBytes`): nothing is made.
+  - `getMyTransfers()` and `getSpaceTransfers(spaceId)` list the latest 20,
+    newest first, `getMyTransfer(id)` and `getSpaceTransfer(spaceId, id)`
+    read one, and `cancelMyTransfer(id)` and `cancelSpaceTransfer(spaceId,
+    id)` stop one after the file it's on.
+  - `getMyTransferFiles(id, status:, after:, limit:)` and
+    `getSpaceTransferFiles(spaceId, id, …)` page through a transfer's files
+    by attachment ID: `StorageTransferFile`s, each with its name, its size,
+    its `status` (a `StorageTransferFileStatus`) and, skipped or failed, its
+    `error`.
+  - `getMyAttachments(bucket:)` and `getSpaceAttachments(spaceId, bucket:)`
+    list one storage's files: `"default"` or a bucket's ID for a user, a
+    bucket's ID for a space.
+  - `deleteMyBucket(id, deleteFiles: true)` and `deleteSpaceBucket(spaceId,
+    id, deleteFiles: true)` delete a bucket with its files, which the API
+    refuses without it (a 409, `bucket has files`). The API answers once
+    each file is deleted, and they wait for it as long as that takes.
+
 ### Fixed
 
 - **A message's embeds sent with files** (duvetchat/client#70): `sendMessage`

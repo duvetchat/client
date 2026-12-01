@@ -30,6 +30,8 @@ func TestWriteFixtures(t *testing.T) {
 	})
 	w("bucket_list_row", of[q.GetStorageBucketsByOwnerIDRow])
 	w("bucket_create_row", of[q.CreateStorageBucketRow])
+	// A page of a storage transfer's files lists each one so.
+	w("storage_transfer_file_row", of[q.GetStorageTransferFilesRow])
 	w("team", of[q.Team])
 	w("team_member", of[q.GetTeamMembersRow])
 	w("team_invite", of[q.GetPendingTeamInvitesRow])
@@ -145,9 +147,14 @@ func TestWriteFixtures(t *testing.T) {
 	w("backup_segment_row", of[q.GetBackupSegmentsRow])
 	w("decrypt_failure_row", of[q.GetDecryptFailuresRow])
 
-	// The refusals' bodies the client tells apart: the 426, and the 409s with the API's own errors, which it reads them
-	// by. A stale message's 409 has an epoch taken's shape.
+	// The refusals' bodies the client tells apart: the 426, the 409s with the API's own errors, which it reads them
+	// by, and a storage transfer's 413. A stale message's 409 has an epoch taken's shape.
 	w("update_duvet", of[ser.UpdateDuvet])
+	w("not_enough_room", func(mode variant) any {
+		body := of[ser.NotEnoughRoomResponse](mode).(ser.NotEnoughRoomResponse)
+		body.Error = (&svc.NotEnoughRoomError{}).Error()
+		return body
+	})
 	w("stale_message", func(mode variant) any {
 		body := of[ser.MlsEpochTaken](mode).(ser.MlsEpochTaken)
 		body.Error = svc.StaleMessageError{}.Error()

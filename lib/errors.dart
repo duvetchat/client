@@ -228,6 +228,21 @@ class DuvetLeaveRefusedException extends DuvetApiException {
       required this.conversationId});
 }
 
+/// The API's 413 to a storage transfer whose files don't fit in its target
+/// (`createMyTransfer`, `createSpaceTransfer`): [missingBytes] short. No
+/// transfer was made.
+class DuvetNotEnoughRoomException extends DuvetApiException {
+  final int missingBytes;
+
+  const DuvetNotEnoughRoomException(
+      {required super.action,
+      required super.statusCode,
+      super.reasonPhrase,
+      super.body,
+      super.retryAfter,
+      required this.missingBytes});
+}
+
 /// Thrown by `E2eApi` when the API took a request, with a 2xx, but its answer
 /// doesn't read: what the request asked for was done (a commit taken, a
 /// device list or a message kept), and only its answer is lost, unlike a

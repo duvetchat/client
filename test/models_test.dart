@@ -128,6 +128,28 @@ void main() {
     _parses('attachment', Attachment.fromJson);
     _parses('bucket_list_row', StorageBucket.fromJson);
     _parses('bucket_create_row', StorageBucket.fromJson);
+    _parses('storage_transfer_file_row', StorageTransferFile.fromJson,
+        check: (f, variant) {
+      expect((f.attachmentId, f.filename, f.sizeBytes, f.status),
+          ('10020202-0202-7002-8002-020202020202', 's-string', 2, 2));
+      // Why it was skipped or failed; null otherwise.
+      expect(f.error, variant == 'full' ? 's-string' : isNull);
+    });
+    test('a transfer file\'s statuses, as the API numbers them', () {
+      expect((
+        StorageTransferFileStatus.pending,
+        StorageTransferFileStatus.copying,
+        StorageTransferFileStatus.moved,
+        StorageTransferFileStatus.skipped,
+        StorageTransferFileStatus.failed,
+      ), (
+        0,
+        1,
+        2,
+        3,
+        4
+      ));
+    });
     _parses('team', Team.fromJson);
     _parses('team_member', TeamMember.fromJson);
     _parses('team_invite', TeamInvite.fromJson);

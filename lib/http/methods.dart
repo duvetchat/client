@@ -20,6 +20,14 @@ const _voiceNoteTypes = {
   'm4a': 'audio/mp4',
 };
 
+// How long a storage transfer's start may wait for its answer: the API
+// probes its buckets for 30 s at most before it answers.
+const _transferStarted = Duration(seconds: 60);
+
+// How long a bucket's deletion with its files may wait for its answer, which
+// comes once each file is deleted, as long as their number takes.
+const _filesDeleted = Duration(days: 1);
+
 /// How many members a page of [RestMethods.getSpaceMembers] has.
 const membersPageSize = 50;
 
@@ -100,6 +108,11 @@ mixin RestMethods {
   /// [TimeoutException] ([defaultRequestTimeout]: connecting, sending its body
   /// and receiving the answer count as progress).
   Duration get requestTimeout => defaultRequestTimeout;
+
+  // The time a route the API answers slowly may take, [bound], or
+  // [requestTimeout] when that's longer.
+  Duration _patient(Duration bound) =>
+      requestTimeout > bound ? requestTimeout : bound;
 
   // -------------------------------------------------------------------------
   // Auth (logging in and out is [RestClient]'s, which keeps the tokens)
@@ -358,9 +371,14 @@ mixin RestMethods {
 
   // Space attachments
 
-  Future<List<Attachment>> getSpaceAttachments(String spaceId) async {
+  /// The space's own uploads; with [bucket], only those in that bucket of the
+  /// space's, by its ID (a space has no default storage: `"default"` is a
+  /// 400).
+  Future<List<Attachment>> getSpaceAttachments(String spaceId,
+      {String? bucket}) async {
     final response = await request(
-        'GET', '/api/spaces/$spaceId/attachments', 'get space attachments');
+        'GET', '/api/spaces/$spaceId/attachments', 'get space attachments',
+        query: {'bucket': bucket});
     return _decodeList(response, Attachment.fromJson);
   }
 
@@ -406,9 +424,19 @@ mixin RestMethods {
     return StorageBucket.fromJson(_decodeMap(response));
   }
 
-  Future<void> deleteSpaceBucket(String spaceId, String bucketId) async {
+  /// Deletes a bucket of the space's. One with files is a 409 (`bucket has
+  /// files`, their count in `files`) unless [deleteFiles] deletes them with
+  /// it, which takes Manage Space Attachments too, deletes the emojis and
+  /// stickers made from them, and is answered once each file is deleted, as
+  /// long as their number takes; it's a 409 while one of them is something's
+  /// image (an avatar, a banner, an icon), `in_use` saying what. A bucket a
+  /// storage transfer uses is a 409 either way.
+  Future<void> deleteSpaceBucket(String spaceId, String bucketId,
+      {bool deleteFiles = false}) async {
     await request('DELETE', '/api/spaces/$spaceId/buckets/$bucketId',
-        'delete space bucket');
+        'delete space bucket',
+        query: {if (deleteFiles) 'delete_files': true},
+        timeout: deleteFiles ? _patient(_filesDeleted) : null);
   }
 
   Future<void> activateSpaceBucket(String spaceId, String bucketId) async {
@@ -419,6 +447,62 @@ mixin RestMethods {
   Future<void> deactivateSpaceBucket(String spaceId, String bucketId) async {
     await request('POST', '/api/spaces/$spaceId/buckets/$bucketId/deactivate',
         'deactivate space bucket');
+  }
+
+  // Space storage transfers: a person's, with Manage Space Buckets. A space
+  // moves files only between its buckets: a source or a target is a bucket ID.
+
+  /// Starts moving the space's files from one of its buckets to another, which
+  /// takes Manage Space Attachments too, as the originals are deleted. Answers
+  /// the transfer, queued; its STORAGE_TRANSFER_UPDATEs reach the user who
+  /// started it. One whose files don't fit in its target is a
+  /// [DuvetNotEnoughRoomException], and one while another runs a 409.
+  Future<StorageTransfer> createSpaceTransfer(
+      String spaceId, CreateTransferPayload data) async {
+    final response = await request('POST',
+        '/api/spaces/$spaceId/storage/transfers', 'create space transfer',
+        json: data.toJson(), timeout: _patient(_transferStarted));
+    return StorageTransfer.fromJson(_decodeMap(response));
+  }
+
+  /// The space's latest 20 transfers, newest first.
+  Future<List<StorageTransfer>> getSpaceTransfers(String spaceId) async {
+    final response = await request('GET',
+        '/api/spaces/$spaceId/storage/transfers', 'get space transfers');
+    return _decodeList(response, StorageTransfer.fromJson);
+  }
+
+  Future<StorageTransfer> getSpaceTransfer(
+      String spaceId, String transferId) async {
+    final response = await request(
+        'GET',
+        '/api/spaces/$spaceId/storage/transfers/$transferId',
+        'get space transfer');
+    return StorageTransfer.fromJson(_decodeMap(response));
+  }
+
+  /// A page of a transfer's files, by attachment ID: [limit] of them (1 to
+  /// 1000, 100 when left out) after [after], the last one's ID for the next
+  /// page, and only those in [status] (a [StorageTransferFileStatus]) when
+  /// it's given.
+  Future<List<StorageTransferFile>> getSpaceTransferFiles(
+      String spaceId, String transferId,
+      {int? status, String? after, int? limit}) async {
+    final response = await request(
+        'GET',
+        '/api/spaces/$spaceId/storage/transfers/$transferId/files',
+        'get space transfer files',
+        query: {'status': status, 'after': after, 'limit': limit});
+    return _decodeList(response, StorageTransferFile.fromJson);
+  }
+
+  /// Stops a transfer after the file it's on; what moved stays in the target.
+  /// One that ended is a 409.
+  Future<void> cancelSpaceTransfer(String spaceId, String transferId) async {
+    await request(
+        'POST',
+        '/api/spaces/$spaceId/storage/transfers/$transferId/cancel',
+        'cancel space transfer');
   }
 
   // -------------------------------------------------------------------------
@@ -1512,9 +1596,13 @@ mixin RestMethods {
     return StorageStatus.fromJson(_decodeMap(response));
   }
 
-  Future<List<Attachment>> getMyAttachments() async {
-    final response =
-        await request('GET', '/api/users/@me/attachments', 'get attachments');
+  /// The user's files; with [bucket], only those in that storage: `"default"`,
+  /// Duvet's, or one of the user's buckets, by its ID (anyone else's is a
+  /// 404).
+  Future<List<Attachment>> getMyAttachments({String? bucket}) async {
+    final response = await request(
+        'GET', '/api/users/@me/attachments', 'get attachments',
+        query: {'bucket': bucket});
     return _decodeList(response, Attachment.fromJson);
   }
 
@@ -1550,8 +1638,16 @@ mixin RestMethods {
     return StorageBucket.fromJson(_decodeMap(response));
   }
 
-  Future<void> deleteMyBucket(String id) async {
-    await request('DELETE', '/api/users/@me/buckets/$id', 'delete bucket');
+  /// Deletes one of the user's buckets. One with files is a 409 (`bucket has
+  /// files`, their count in `files`) unless [deleteFiles] deletes them with
+  /// it, which is answered once each file is deleted, as long as their number
+  /// takes; it's a 409 while one of them is something's image (an avatar, a
+  /// banner), `in_use` saying what. A bucket a storage transfer uses is a 409
+  /// either way.
+  Future<void> deleteMyBucket(String id, {bool deleteFiles = false}) async {
+    await request('DELETE', '/api/users/@me/buckets/$id', 'delete bucket',
+        query: {if (deleteFiles) 'delete_files': true},
+        timeout: deleteFiles ? _patient(_filesDeleted) : null);
   }
 
   Future<void> activateMyBucket(String id) async {
@@ -1562,6 +1658,51 @@ mixin RestMethods {
   Future<void> deactivateMyBucket(String id) async {
     await request(
         'POST', '/api/users/@me/buckets/$id/deactivate', 'deactivate bucket');
+  }
+
+  // Storage transfers (a bot gets 403 from them all)
+
+  /// Starts moving the user's files from one of their storages to another.
+  /// Answers the transfer, queued; its STORAGE_TRANSFER_UPDATEs follow it. One
+  /// whose files don't fit in its target is a [DuvetNotEnoughRoomException],
+  /// and one while another runs a 409.
+  Future<StorageTransfer> createMyTransfer(CreateTransferPayload data) async {
+    final response = await request(
+        'POST', '/api/users/@me/storage/transfers', 'create transfer',
+        json: data.toJson(), timeout: _patient(_transferStarted));
+    return StorageTransfer.fromJson(_decodeMap(response));
+  }
+
+  /// The user's latest 20 transfers, newest first.
+  Future<List<StorageTransfer>> getMyTransfers() async {
+    final response = await request(
+        'GET', '/api/users/@me/storage/transfers', 'get transfers');
+    return _decodeList(response, StorageTransfer.fromJson);
+  }
+
+  Future<StorageTransfer> getMyTransfer(String id) async {
+    final response = await request(
+        'GET', '/api/users/@me/storage/transfers/$id', 'get transfer');
+    return StorageTransfer.fromJson(_decodeMap(response));
+  }
+
+  /// A page of a transfer's files, by attachment ID: [limit] of them (1 to
+  /// 1000, 100 when left out) after [after], the last one's ID for the next
+  /// page, and only those in [status] (a [StorageTransferFileStatus]) when
+  /// it's given.
+  Future<List<StorageTransferFile>> getMyTransferFiles(String id,
+      {int? status, String? after, int? limit}) async {
+    final response = await request('GET',
+        '/api/users/@me/storage/transfers/$id/files', 'get transfer files',
+        query: {'status': status, 'after': after, 'limit': limit});
+    return _decodeList(response, StorageTransferFile.fromJson);
+  }
+
+  /// Stops a transfer after the file it's on; what moved stays in the target.
+  /// One that ended is a 409.
+  Future<void> cancelMyTransfer(String id) async {
+    await request('POST', '/api/users/@me/storage/transfers/$id/cancel',
+        'cancel transfer');
   }
 
   // Internal (staff only)
@@ -2013,9 +2154,8 @@ mixin RestMethods {
   }
 }
 
-/// The refusals an end-to-end encryption engine tells apart, by their status
-/// and the API's error, with what each carries; any other a
-/// [DuvetApiException], as before.
+/// The refusals callers tell apart, by their status and the API's error, with
+/// what each carries; any other a [DuvetApiException], as before.
 DuvetApiException _refusal(http.Response response, String action) {
   final (status, reason, body) =
       (response.statusCode, response.reasonPhrase, response.body);
@@ -2132,6 +2272,14 @@ DuvetApiException _refusal(http.Response response, String action) {
           body: body,
           retryAfter: retryAfter,
           conversationId: conversationId),
+    (413, {'missing_bytes': final int missingBytes}) =>
+      DuvetNotEnoughRoomException(
+          action: action,
+          statusCode: status,
+          reasonPhrase: reason,
+          body: body,
+          retryAfter: retryAfter,
+          missingBytes: missingBytes),
     _ => DuvetApiException(
         action: action,
         statusCode: status,

@@ -177,6 +177,32 @@ void main() {
         expect(reads[name]!(older), (null, null), reason: name);
       }
     });
+
+    test('a bio, or none', () {
+      // A user as each answer and event carries one.
+      final reads = {
+        'user': (Map<String, dynamic> j) => GatewayUser.fromJson(j).bio,
+        'user_me': (Map<String, dynamic> j) => UserMeResult.fromJson(j).bio,
+        'user_update_event': (Map<String, dynamic> j) =>
+            UserUpdateEvent.fromJson(j).bio,
+        'ready_event': (Map<String, dynamic> j) =>
+            GatewayReadyData.fromJson(j).user.bio,
+        'space_member': (Map<String, dynamic> j) =>
+            SpaceMemberWithUser.fromJson(j).user.bio,
+        'friend': (Map<String, dynamic> j) => Friend.fromJson(j).user!.bio,
+        'conversation_member_row': (Map<String, dynamic> j) =>
+            ConversationMember.fromJson(j).user!.bio,
+      };
+      for (final MapEntry(key: name, value: read) in reads.entries) {
+        expect(read(_load(name, 'full')), 's-string', reason: name);
+        expect(read(_load(name, 'nulls')), isNull, reason: name);
+      }
+      // `custom`, the bio's name before, is read no more.
+      for (final name in ['user', 'user_me', 'user_update_event']) {
+        final older = {..._without(_load(name, 'full'), 'bio'), 'custom': 'Hi'};
+        expect(reads[name]!(older), isNull, reason: name);
+      }
+    });
   });
 
   group('room messages', () {
@@ -462,9 +488,10 @@ void main() {
       // Null without a reason.
       expect(b.reason, variant == 'full' ? 's-string' : isNull);
       // The public user, which carries no status.
-      expect((b.user.username, b.user.custom, b.user.statusId),
-          ('s-string', 's-string', UserStatus.offline));
+      expect((b.user.username, b.user.statusId),
+          ('s-string', UserStatus.offline));
       expect(b.user.alias, variant == 'full' ? 's-string' : isNull);
+      expect(b.user.bio, variant == 'full' ? 's-string' : isNull);
     });
     test('a ban: whose, where, who banned them, and why', () {
       final json = _load('space_ban', 'full');
@@ -627,8 +654,8 @@ void main() {
       final user = json['user'] as Map<String, dynamic>;
       final friend = Friend.fromJson(json);
       final profile = friend.user!;
-      expect((profile.id, profile.custom, profile.flags, profile.badges),
-          (user['id'], user['custom'], user['flags'], user['badges']));
+      expect((profile.id, profile.bio, profile.flags, profile.badges),
+          (user['id'], user['bio'], user['flags'], user['badges']));
       // It carries no status: the friend's is the list's.
       expect((friend.statusId, profile.statusId),
           (UserStatus.dnd, UserStatus.offline));
@@ -665,7 +692,7 @@ void main() {
             .user!,
         DirectMessage.fromJson(_load('dm_message_create', 'full')).user!,
       ]) {
-        expect((user.custom, user.flags, user.emailVerified),
+        expect((user.bio, user.flags, user.emailVerified),
             ('s-string', 2, true));
         final at = DateTime.utc(2026, 10, 22, 10, 0, 0, 123, 456);
         expect((user.createdAt, user.updatedAt, user.deletedAt), (at, at, at));
@@ -676,7 +703,7 @@ void main() {
       expect((alive.deletedAt, alive.emailVerified), (null, false));
       // Without them: their defaults.
       final bare = ConversationUser.fromJson({'id': 'u1', 'username': 'maya'});
-      expect((bare.custom, bare.flags, bare.createdAt), ('', 0, null));
+      expect((bare.bio, bare.flags, bare.createdAt), (null, 0, null));
     });
   });
 
@@ -1209,13 +1236,13 @@ void main() {
       expect(bot.data.lastReadConvs, isNull);
     });
 
-    test('USER_UPDATE carries the bio; an older API leaves it out', () {
+    test('USER_UPDATE carries the bio, null when there\'s none', () {
       final json = _load('user_update_event', 'full');
       final e = dispatch('USER_UPDATE', json) as UserUpdatedEvent;
-      expect(e.data.custom, json['custom']);
-      final older =
-          dispatch('USER_UPDATE', _without(json, 'custom')) as UserUpdatedEvent;
-      expect(older.data.custom, isNull);
+      expect(e.data.bio, json['bio']);
+      final none = dispatch('USER_UPDATE', _load('user_update_event', 'nulls'))
+          as UserUpdatedEvent;
+      expect(none.data.bio, isNull);
     });
 
     test('USER_UPDATE carries the flags and badges; an older API not', () {

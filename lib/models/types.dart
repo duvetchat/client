@@ -778,7 +778,9 @@ class GatewayUser {
   final String? alias;
   final String? avatar;
   final String? banner;
-  final String custom;
+
+  /// The user's bio, null when they have none.
+  final String? bio;
 
   /// The user's custom status, which clients show beside their name, the
   /// emoji before it: a line of [maxStatusTextLength] characters at most, and
@@ -806,7 +808,7 @@ class GatewayUser {
     this.alias,
     this.avatar,
     this.banner,
-    required this.custom,
+    this.bio,
     this.statusText,
     this.statusEmoji,
     this.flags = 0,
@@ -826,7 +828,7 @@ class GatewayUser {
         alias = j['alias'] as String?,
         avatar = j['avatar'] as String?,
         banner = j['banner'] as String?,
-        custom = j['custom'] as String? ?? '',
+        bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int? ?? 0,
@@ -1407,8 +1409,8 @@ class ConversationUser {
   final int? badges;
   final bool isBot;
 
-  /// The bio, empty when there's none.
-  final String custom;
+  /// The bio, null when there's none.
+  final String? bio;
 
   /// The custom status, as [GatewayUser.statusText] and
   /// [GatewayUser.statusEmoji] are.
@@ -1433,7 +1435,7 @@ class ConversationUser {
     this.banner,
     this.badges,
     this.isBot = false,
-    this.custom = '',
+    this.bio,
     this.statusText,
     this.statusEmoji,
     this.flags = 0,
@@ -1451,7 +1453,7 @@ class ConversationUser {
         banner = j['banner'] as String?,
         badges = j['badges'] as int?,
         isBot = j['is_bot'] as bool? ?? false,
-        custom = j['custom'] as String? ?? '',
+        bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int? ?? 0,
@@ -2486,9 +2488,8 @@ class UserUpdateEvent {
   final String? avatar;
   final String? banner;
 
-  /// The bio, empty when there's none. Null from an API from before bios,
-  /// which leaves it out: the one known then stays.
-  final String? custom;
+  /// The bio as it is now: null when there's none.
+  final String? bio;
 
   /// The custom status as it is now, as [GatewayUser.statusText] and
   /// [GatewayUser.statusEmoji] are: null when there's none.
@@ -2505,7 +2506,7 @@ class UserUpdateEvent {
       this.alias,
       this.avatar,
       this.banner,
-      this.custom,
+      this.bio,
       this.statusText,
       this.statusEmoji,
       this.flags,
@@ -2516,7 +2517,7 @@ class UserUpdateEvent {
         alias = j['alias'] as String?,
         avatar = j['avatar'] as String?,
         banner = j['banner'] as String?,
-        custom = j['custom'] as String?,
+        bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int?,
@@ -3160,7 +3161,9 @@ class UserMeResult {
   final String? phone;
   final String? avatar;
   final String? banner;
-  final String custom;
+
+  /// The bio, null when there's none: what [RestMethods.updateUser] sets.
+  final String? bio;
 
   /// The custom status, as [GatewayUser.statusText] and
   /// [GatewayUser.statusEmoji] are: what [RestMethods.updateUser] sets.
@@ -3185,7 +3188,7 @@ class UserMeResult {
     this.phone,
     this.avatar,
     this.banner,
-    required this.custom,
+    this.bio,
     this.statusText,
     this.statusEmoji,
     this.flags = 0,
@@ -3205,7 +3208,7 @@ class UserMeResult {
         phone = j['phone'] as String?,
         avatar = j['avatar'] as String?,
         banner = j['banner'] as String?,
-        custom = j['custom'] as String? ?? '',
+        bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
         flags = j['flags'] as int? ?? 0,

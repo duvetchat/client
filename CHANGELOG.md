@@ -1,5 +1,21 @@
 ## Unreleased
 
+### Breaking changes
+
+- **The bio is `bio`** (duvetchat/client#75), as the API names it since
+  duvetchat/api#466, which sends and reads `custom` no more: with it, every
+  user read with an empty bio, and `updateUser(custom:)` set nothing.
+  - `custom` gives way to `bio` on `GatewayUser`, `ConversationUser`,
+    `UserMeResult` and `UserUpdateEvent` (USER_UPDATE): a `String?`, null
+    when the user has none, where `custom` was an empty string. A null
+    `UserUpdateEvent.bio` is a bio cleared, no longer an API that left it
+    out.
+  - `updateUser(custom:)` gives way to `updateUser(bio:)`, which sends `bio`:
+    left out it stays, and an empty one clears it, as `statusText` does.
+
+  Code that reads `custom`, or passes it to a constructor or to `updateUser`,
+  has to name `bio`.
+
 ### Fixed
 
 - **A message's embeds sent with files** (duvetchat/client#70): `sendMessage`

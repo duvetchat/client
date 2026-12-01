@@ -1718,15 +1718,15 @@ void main() {
             'phone': null,
             'avatar': null,
             'banner': null,
-            'custom': '',
+            'bio': null,
             'created_at': _time,
             'updated_at': _time,
           });
       await c.api.updateUser(username: 'me');
       await c.api.updateUser(clearAlias: true);
-      await c.api.updateUser(alias: 'Me', custom: 'Hi 👋');
+      await c.api.updateUser(alias: 'Me', bio: 'Hi 👋');
       // An empty bio clears it; left out, it stays.
-      await c.api.updateUser(custom: '');
+      await c.api.updateUser(bio: '');
       await c.api.updateUser(clearAvatar: true);
       await c.api.updateUser(clearBanner: true);
       await c.api.updateUser(avatar: 'a.png', banner: 'b.png');
@@ -1735,8 +1735,8 @@ void main() {
       await c.api.updateUser(statusEmoji: '');
       expect(c.sent[0].json, {'username': 'me'});
       expect(c.sent[1].json, {'alias': null});
-      expect(c.sent[2].json, {'alias': 'Me', 'custom': 'Hi 👋'});
-      expect(c.sent[3].json, {'custom': ''});
+      expect(c.sent[2].json, {'alias': 'Me', 'bio': 'Hi 👋'});
+      expect(c.sent[3].json, {'bio': ''});
       expect(c.sent[4].json, {'avatar': null});
       expect(c.sent[5].json, {'banner': null});
       expect(c.sent[6].json, {'avatar': 'a.png', 'banner': 'b.png'});
@@ -1749,7 +1749,7 @@ void main() {
             'id': 'u1',
             'username': 'me',
             'email_verified': true,
-            'custom': '',
+            'bio': null,
             'status': 2,
             'created_at': _time,
             'updated_at': _time,

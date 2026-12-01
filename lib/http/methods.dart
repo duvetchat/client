@@ -23,7 +23,7 @@ const _voiceNoteTypes = {
 /// How many members a page of [RestMethods.getSpaceMembers] has.
 const membersPageSize = 50;
 
-/// How long a bio ([RestMethods.updateUser]'s `custom`) may be once trimmed,
+/// How long a bio ([RestMethods.updateUser]'s `bio`) may be once trimmed,
 /// in characters as the API counts them: Unicode code points ([String.runes]),
 /// so an emoji such as 😀 is one where [String.length] counts two.
 const maxBioLength = 190;
@@ -1353,9 +1353,8 @@ mixin RestMethods {
   /// what's left out, but an API from before bios clears the alias when it's
   /// left out: send it to keep it. [clearAlias] sends null for the alias, and
   /// [clearAvatar] and [clearBanner] send null, which removes the picture.
-  /// [custom] is the bio: the API trims it and takes [maxBioLength] characters
-  /// at most (a 400 past that), and an empty one clears it. An API from before
-  /// bios ignores it, and answers the bio it had.
+  /// [bio] is the bio: the API trims it and takes [maxBioLength] characters at
+  /// most (a 400 past that), and an empty one clears it.
   ///
   /// [statusText] and [statusEmoji] are the custom status, and an empty one
   /// clears it. The API trims the text and takes one line of
@@ -1371,7 +1370,7 @@ mixin RestMethods {
     bool clearAvatar = false,
     String? banner,
     bool clearBanner = false,
-    String? custom,
+    String? bio,
     String? statusText,
     String? statusEmoji,
   }) async {
@@ -1381,7 +1380,7 @@ mixin RestMethods {
       if (alias != null || clearAlias) 'alias': alias,
       if (avatar != null || clearAvatar) 'avatar': avatar,
       if (banner != null || clearBanner) 'banner': banner,
-      if (custom != null) 'custom': custom,
+      if (bio != null) 'bio': bio,
       if (statusText != null) 'status_text': statusText,
       if (statusEmoji != null) 'status_emoji': statusEmoji,
     });

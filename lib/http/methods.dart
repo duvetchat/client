@@ -1544,16 +1544,18 @@ mixin RestMethods {
     }
   }
 
-  /// Chooses the user's status: [UserStatus.online] or [UserStatus.dnd] (do
-  /// not disturb), which the people they share a space with see while they're
-  /// connected; every session of theirs gets it as USER_STATUS_UPDATE.
-  /// Answers the user, with [UserMeResult.status]. Offline isn't a choice (an
-  /// [ArgumentError]: the gateway says it when they have no connection), and
-  /// a bot can't choose (403).
+  /// Chooses the user's status: [UserStatus.online], [UserStatus.dnd] (do not
+  /// disturb) or [UserStatus.idle], which the people they share a space with
+  /// see while they're connected, or [UserStatus.invisible], with which they
+  /// see the user offline. Every session of the user gets what the others see
+  /// as USER_STATUS_UPDATE. Answers the user, with [UserMeResult.status].
+  /// Offline isn't a choice (an [ArgumentError]: the gateway says it when they
+  /// have no connection), and a bot can't choose (403).
   Future<UserMeResult> setStatus(UserStatus status) async {
-    if (status != UserStatus.online && status != UserStatus.dnd) {
-      throw ArgumentError.value(
-          status.value, 'status', 'must be online (1) or dnd (2)');
+    if (status.value < UserStatus.online.value ||
+        status.value > UserStatus.invisible.value) {
+      throw ArgumentError.value(status.value, 'status',
+          'must be online (1), dnd (2), idle (3) or invisible (4)');
     }
     final response = await request('PUT', '/api/users/@me/status', 'set status',
         json: {'status': status.value});

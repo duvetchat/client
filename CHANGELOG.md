@@ -16,6 +16,14 @@
   in, each since they joined it, newest first (`GET /api/users/@me/calls`), as
   `DirectMessage`s with their `call`.
 
+### Fixed
+
+- **Idle and invisible** (duvetchat/client#82), the statuses the API takes and
+  the gateway shows besides online and do not disturb: `UserStatus.idle` (3) and
+  `UserStatus.invisible` (4), which `setStatus` refused with an
+  `ArgumentError`. `toStringLabel` read an idle user as `offline`; an
+  invisible one does read so, as everyone sees them offline.
+
 ## 4.0.0 – 2026-12-01
 
 ### Breaking changes

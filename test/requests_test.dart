@@ -1801,7 +1801,7 @@ void main() {
       expect(c.sent[8].json, {'status_emoji': ''});
     });
 
-    test('setStatus chooses online or do not disturb', () async {
+    test('setStatus chooses any status but offline', () async {
       final c = _client((_) => {
             'id': 'u1',
             'username': 'me',
@@ -1818,11 +1818,17 @@ void main() {
       expect(c.sent[0].json, {'status': 2});
       expect(c.sent[1].json, {'status': 1});
       expect(me.status, UserStatus.dnd);
+      await c.api.setStatus(UserStatus.idle);
+      await c.api.setStatus(UserStatus.invisible);
+      expect(c.sent[2].json, {'status': 3});
+      expect(c.sent[3].json, {'status': 4});
 
-      // Offline isn't a choice: nothing is sent.
-      await expectLater(
-          c.api.setStatus(UserStatus.offline), throwsArgumentError);
-      expect(c.sent, hasLength(2));
+      // Offline isn't a choice, nor a status the API doesn't have: nothing is
+      // sent.
+      for (final status in [UserStatus.offline, const UserStatus(5)]) {
+        await expectLater(c.api.setStatus(status), throwsArgumentError);
+      }
+      expect(c.sent, hasLength(4));
     });
 
     test('setStatus: a bot\'s refusal keeps its status and body', () async {

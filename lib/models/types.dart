@@ -13,6 +13,13 @@ final class UserStatus extends EnumLike<int, UserStatus> {
   static const offline = UserStatus(0);
   static const online = UserStatus(1);
   static const dnd = UserStatus(2);
+
+  /// Away: shown as do not disturb is, and keeps nothing quiet.
+  static const idle = UserStatus(3);
+
+  /// Chosen only ([RestMethods.setStatus], [GatewayUser.status]): everyone,
+  /// the user's own sessions too, sees an invisible user [offline].
+  static const invisible = UserStatus(4);
   const UserStatus(super.value);
 
   static UserStatus fromInt(int v) => UserStatus(v);
@@ -23,6 +30,8 @@ final class UserStatus extends EnumLike<int, UserStatus> {
         return 'online';
       case 2:
         return 'dnd';
+      case 3:
+        return 'idle';
       default:
         return 'offline';
     }
@@ -834,9 +843,10 @@ class GatewayUser {
   final bool isBot;
   final UserStatus statusId;
 
-  /// The status the user chose ([UserStatus.online] or [UserStatus.dnd]):
-  /// only on their own user, in READY. Null elsewhere, for a bot, and from a
-  /// gateway from before statuses.
+  /// The status the user chose ([UserStatus.online], [UserStatus.dnd],
+  /// [UserStatus.idle] or [UserStatus.invisible]): only on their own user, in
+  /// READY. Null elsewhere, for a bot, and from a gateway from before
+  /// statuses.
   final UserStatus? status;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -3216,8 +3226,8 @@ class UserMeResult {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  /// The status the user chose: [UserStatus.online] or [UserStatus.dnd]. Null
-  /// for a bot, and from an API from before statuses.
+  /// The status the user chose: any but [UserStatus.offline]. Null for a bot,
+  /// and from an API from before statuses.
   final UserStatus? status;
 
   const UserMeResult({

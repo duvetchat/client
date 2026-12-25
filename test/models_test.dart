@@ -227,6 +227,21 @@ void main() {
     });
   });
 
+  test('what each status reads as', () {
+    // An invisible user shows offline, as everyone sees them.
+    expect([
+      for (var status = 0; status < 6; status++)
+        UserStatus.fromInt(status).toStringLabel()
+    ], [
+      'offline',
+      'online',
+      'dnd',
+      'idle',
+      'offline',
+      'offline'
+    ]);
+  });
+
   group('room messages', () {
     // A room message always has its room.
     const room = ['room_id'];

@@ -13,6 +13,13 @@ final class UserStatus extends EnumLike<int, UserStatus> {
   static const offline = UserStatus(0);
   static const online = UserStatus(1);
   static const dnd = UserStatus(2);
+
+  /// Away: shown as do not disturb is, and keeps nothing quiet.
+  static const idle = UserStatus(3);
+
+  /// Chosen only ([RestMethods.setStatus], [GatewayUser.status]): everyone,
+  /// the user's own sessions too, sees an invisible user [offline].
+  static const invisible = UserStatus(4);
   const UserStatus(super.value);
 
   static UserStatus fromInt(int v) => UserStatus(v);
@@ -23,6 +30,8 @@ final class UserStatus extends EnumLike<int, UserStatus> {
         return 'online';
       case 2:
         return 'dnd';
+      case 3:
+        return 'idle';
       default:
         return 'offline';
     }
@@ -585,6 +594,36 @@ class InteractionUser {
         avatar = j['avatar'] as String?;
 }
 
+/// Where a forwarded message comes from (`forwarded_from`). The API writes it
+/// as the message is forwarded and never changes it: the message or the room it
+/// names may be gone since, and its reader may not be able to view them.
+class ForwardOrigin {
+  /// The message it copies; for a forward of a forward, the first one, whose
+  /// author wrote what it says.
+  final String messageId;
+  final String roomId;
+  final String spaceId;
+
+  /// Who wrote that message: its author or, for a webhook's, its webhook. Null
+  /// when it has neither.
+  final String? authorId;
+
+  const ForwardOrigin(
+      {required this.messageId,
+      required this.roomId,
+      required this.spaceId,
+      this.authorId});
+
+  ForwardOrigin.fromJson(Map<String, dynamic> j)
+      : messageId = j['message_id'] as String,
+        roomId = j['room_id'] as String,
+        spaceId = j['space_id'] as String,
+        authorId = j['author_id'] as String?;
+}
+
+ForwardOrigin? _forwardOrigin(Object? j) =>
+    j == null ? null : ForwardOrigin.fromJson(j as Map<String, dynamic>);
+
 class GatewayMessage {
   final String id;
   final String roomId;
@@ -625,6 +664,10 @@ class GatewayMessage {
   /// Set on the messages a bot sends for an interaction.
   final InteractionMetadata? interactionMetadata;
 
+  /// Where a forwarded message comes from; null on every other message.
+  /// MESSAGE_UPDATE leaves it out, a forward's too.
+  final ForwardOrigin? forwardedFrom;
+
   const GatewayMessage({
     required this.id,
     required this.roomId,
@@ -649,6 +692,7 @@ class GatewayMessage {
     this.flags = 0,
     this.components,
     this.interactionMetadata,
+    this.forwardedFrom,
   });
 
   GatewayMessage.fromJson(Map<String, dynamic> j)
@@ -692,7 +736,8 @@ class GatewayMessage {
         interactionMetadata = j['interaction_metadata'] != null
             ? InteractionMetadata.fromJson(
                 j['interaction_metadata'] as Map<String, dynamic>)
-            : null;
+            : null,
+        forwardedFrom = _forwardOrigin(j['forwarded_from']);
 }
 
 DateTime? _parseDate(Object? v) =>
@@ -720,6 +765,9 @@ class Message {
   /// most: this or [stickerAttachmentId].
   final String? defaultStickerId;
 
+  /// Where a forwarded message comes from; null on every other message.
+  final ForwardOrigin? forwardedFrom;
+
   const Message({
     required this.id,
     required this.content,
@@ -737,6 +785,7 @@ class Message {
     this.reactions,
     this.stickerAttachmentId,
     this.defaultStickerId,
+    this.forwardedFrom,
   });
 
   Message.fromJson(Map<String, dynamic> j)
@@ -764,7 +813,8 @@ class Message {
             ?.map((e) => MessageReaction.fromJson(e as Map<String, dynamic>))
             .toList(),
         stickerAttachmentId = j['sticker_attachment_id'] as String?,
-        defaultStickerId = j['default_sticker_id'] as String?;
+        defaultStickerId = j['default_sticker_id'] as String?,
+        forwardedFrom = _forwardOrigin(j['forwarded_from']);
 }
 
 // ---------------------------------------------------------------------------
@@ -793,9 +843,10 @@ class GatewayUser {
   final bool isBot;
   final UserStatus statusId;
 
-  /// The status the user chose ([UserStatus.online] or [UserStatus.dnd]):
-  /// only on their own user, in READY. Null elsewhere, for a bot, and from a
-  /// gateway from before statuses.
+  /// The status the user chose ([UserStatus.online], [UserStatus.dnd],
+  /// [UserStatus.idle] or [UserStatus.invisible]): only on their own user, in
+  /// READY. Null elsewhere, for a bot, and from a gateway from before
+  /// statuses.
   final UserStatus? status;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -2074,6 +2125,12 @@ class GatewayReadyData {
   /// an unread conversation's divider after its read position, above all its
   /// messages when it was never read, and nowhere when this is null.
   final Map<String, String>? lastReadConvs;
+
+  /// Each conversation's newest message, by conversation ID. One without
+  /// messages isn't in it, nor one whose newest message is over 90 days old,
+  /// so a conversation missing here may have messages all the same. Null in a
+  /// bot's READY and from a gateway before it.
+  final Map<String, String>? lastMsgConvs;
   final List<GatewayReadyActiveCall>? activeCalls;
   final List<GatewaySpace>? spaces;
 
@@ -2093,6 +2150,7 @@ class GatewayReadyData {
     this.lastMsgRooms,
     this.unreadConvs,
     this.lastReadConvs,
+    this.lastMsgConvs,
     this.activeCalls,
     this.spaces,
     this.iceServers = const [],
@@ -2113,6 +2171,8 @@ class GatewayReadyData {
             ?.map((e) => e as String)
             .toList(),
         lastReadConvs = (j['last_read_convs'] as Map<String, dynamic>?)
+            ?.map((k, v) => MapEntry(k, v as String)),
+        lastMsgConvs = (j['last_msg_convs'] as Map<String, dynamic>?)
             ?.map((k, v) => MapEntry(k, v as String)),
         activeCalls = (j['active_calls'] as List<dynamic>?)
             ?.map((e) =>
@@ -3175,8 +3235,8 @@ class UserMeResult {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  /// The status the user chose: [UserStatus.online] or [UserStatus.dnd]. Null
-  /// for a bot, and from an API from before statuses.
+  /// The status the user chose: any but [UserStatus.offline]. Null for a bot,
+  /// and from an API from before statuses.
   final UserStatus? status;
 
   const UserMeResult({

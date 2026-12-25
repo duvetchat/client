@@ -1,3 +1,40 @@
+## Unreleased
+
+### Added
+
+- **Forwards** (duvetchat/client#80), which the API has since duvetchat/api#469.
+  - `GatewayMessage.forwardedFrom` (and `Message`'s) is a `ForwardOrigin`: the
+    message a forward copies, its room and space, and who wrote it, its author
+    or, for a webhook's, its webhook (null when it has neither). Null on every
+    other message, and in MESSAGE_UPDATE, which leaves it out.
+  - `forwardMessage(roomId, fromRoomId:, messageId:, nonce:)` forwards a
+    room's message to another room, and answers the copy it posts. The API
+    takes nothing else with a forward but its nonce, so it isn't an argument
+    of `sendMessage`.
+- **The user's calls** (duvetchat/client#81): `getCallHistory(before:,
+  limit:)` pages through the call notices of every conversation the user is
+  in, each since they joined it, newest first (`GET /api/users/@me/calls`), as
+  `DirectMessage`s with their `call`.
+- READY's `last_msg_convs` (duvetchat/client#89): `GatewayReadyData.lastMsgConvs`,
+  each conversation's newest message by conversation ID, but for one without
+  messages or whose newest is over 90 days old. Null in a bot's READY and from a
+  gateway before it.
+
+### Fixed
+
+- **Idle and invisible** (duvetchat/client#82), the statuses the API takes and
+  the gateway shows besides online and do not disturb: `UserStatus.idle` (3) and
+  `UserStatus.invisible` (4), which `setStatus` refused with an
+  `ArgumentError`. `toStringLabel` read an idle user as `offline`; an
+  invisible one does read so, as everyone sees them offline.
+- `VoiceStates.rooms` threw a `TypeError` once anyone was in voice
+  (duvetchat/client#87).
+- **A space deleted, or left** (duvetchat/client#88), takes its rooms' voice
+  states with it: they stayed until the next READY, as the gateway sends no
+  update for the people in them. `VoiceStates.forgetSpace(spaceId)` does it, and
+  `VoiceStates.roomCreated(roomId, spaceId)` tells it of a room made since the
+  space's SPACE_CREATE; `WebRTCController` calls both.
+
 ## 4.0.0 – 2026-12-01
 
 ### Breaking changes

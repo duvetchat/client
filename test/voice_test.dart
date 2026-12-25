@@ -492,6 +492,54 @@ void main() {
       expect(rtc.voiceStates.participantsIn('c1'), isEmpty);
     });
 
+    test('forgets the voice of a space deleted or left, and of no other',
+        () async {
+      final ready = manager.ready;
+      await manager.connectAll();
+      await ready;
+      Map<String, dynamic> room(String id, String space) => {
+            'id': id,
+            'space_id': space,
+            'name': id,
+            'type': 2,
+            'position': 0,
+            'created_at': '2026-10-23T09:00:00Z',
+            'updated_at': '2026-10-23T09:00:00Z',
+          };
+      for (final (space, id) in [('s1', 'r1'), ('s2', 'r2')]) {
+        gateway.push('SPACE_CREATE', {
+          'space': {
+            'id': space,
+            'name': space,
+            'owner_id': 'u1',
+            'created_at': '2026-10-23T09:00:00Z',
+            'updated_at': '2026-10-23T09:00:00Z',
+          },
+          'rooms': {id: room(id, space)},
+          'roles_permissions': <String, dynamic>{},
+          'owner_id': 'u1',
+          'voice_states': [
+            {'room_id': id, 'user_id': 'maya', 'version': 1},
+          ],
+        });
+      }
+      // A room made since.
+      gateway.push('ROOM_CREATE', room('r3', 's1'));
+      gateway.push('VOICE_STATE_UPDATE', {
+        'room_id': 'r3',
+        'user_id': 'leo',
+        'joined': true,
+        'version': 2,
+      });
+      await rtc.onVoiceStateUpdate.first;
+      expect(rtc.voiceStates.rooms.keys, unorderedEquals(['r1', 'r2', 'r3']));
+
+      // The gateway sends no leave for the people in its rooms.
+      gateway.push('SPACE_DELETE', {'id': 's1'});
+      await manager.onSpaceDelete.first;
+      expect(rtc.voiceStates.rooms.keys, ['r2']);
+    });
+
     test('passes on calls placed and calls going on, with who is in them',
         () async {
       final ready = manager.ready;

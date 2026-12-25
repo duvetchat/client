@@ -25,6 +25,11 @@
   invisible one does read so, as everyone sees them offline.
 - `VoiceStates.rooms` threw a `TypeError` once anyone was in voice
   (duvetchat/client#87).
+- **A space deleted, or left** (duvetchat/client#88), takes its rooms' voice
+  states with it: they stayed until the next READY, as the gateway sends no
+  update for the people in them. `VoiceStates.forgetSpace(spaceId)` does it, and
+  `VoiceStates.roomCreated(roomId, spaceId)` tells it of a room made since the
+  space's SPACE_CREATE; `WebRTCController` calls both.
 
 ## 4.0.0 – 2026-12-01
 

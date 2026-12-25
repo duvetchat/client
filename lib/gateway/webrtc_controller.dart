@@ -67,6 +67,9 @@ class VoiceStates {
   // late "joined" can't bring them back.
   final _versions = <String, int>{};
 
+  // Whose space each room is, for a SPACE_DELETE, which names only the space.
+  final _spaceOf = <String, String>{};
+
   /// Everyone in voice, by room (or call) ID, then by user ID. Unmodifiable.
   Map<String, Map<String, VoiceParticipant>> get rooms =>
       Map.unmodifiable(_rooms.map((roomId, users) =>
@@ -82,6 +85,7 @@ class VoiceStates {
   void reset([List<GatewayReadyActiveCall> calls = const []]) {
     _rooms.clear();
     _versions.clear();
+    _spaceOf.clear();
     for (final call in calls) {
       _call(call.conversationId, call.voiceStates);
     }
@@ -93,6 +97,7 @@ class VoiceStates {
   void space(GatewaySpaceCreatePayload space) {
     for (final roomId in space.rooms.keys) {
       _rooms.remove(roomId);
+      _spaceOf[roomId] = space.space.id;
     }
     for (final s in space.voiceStates ?? const <GatewayVoiceState>[]) {
       _snapshot(VoiceParticipant(
@@ -135,6 +140,14 @@ class VoiceStates {
   /// A room that's gone, or a call that ended: the gateway sends no update
   /// for the people who were in it.
   void forget(String roomId) => _rooms.remove(roomId);
+
+  /// ROOM_CREATE: a room of [spaceId]'s that no SPACE_CREATE had.
+  void roomCreated(String roomId, String spaceId) => _spaceOf[roomId] = spaceId;
+
+  /// SPACE_DELETE: a space deleted, or one the user is no longer in. The
+  /// gateway sends no update for the people in its rooms' voice.
+  void forgetSpace(String spaceId) =>
+      _rooms.removeWhere((roomId, _) => _spaceOf[roomId] == spaceId);
 
   /// VOICE_STATE_UPDATE: answers whether it applied, false for one that came
   /// after a newer one.
@@ -230,8 +243,12 @@ class WebRTCController {
         voiceStates.ongoing(data);
       case CallEndedPayloadEvent(:final data):
         voiceStates.forget(data.conversationId);
+      case RoomCreateEvent(data: GatewayRoom(:final id, :final spaceId?)):
+        voiceStates.roomCreated(id, spaceId);
       case RoomDeletedEvent(:final data):
         voiceStates.forget(data.id);
+      case SpaceDeletedEvent(:final data):
+        voiceStates.forgetSpace(data.id);
       default:
     }
   }

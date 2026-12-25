@@ -2125,6 +2125,12 @@ class GatewayReadyData {
   /// an unread conversation's divider after its read position, above all its
   /// messages when it was never read, and nowhere when this is null.
   final Map<String, String>? lastReadConvs;
+
+  /// Each conversation's newest message, by conversation ID. One without
+  /// messages isn't in it, nor one whose newest message is over 90 days old,
+  /// so a conversation missing here may have messages all the same. Null in a
+  /// bot's READY and from a gateway before it.
+  final Map<String, String>? lastMsgConvs;
   final List<GatewayReadyActiveCall>? activeCalls;
   final List<GatewaySpace>? spaces;
 
@@ -2144,6 +2150,7 @@ class GatewayReadyData {
     this.lastMsgRooms,
     this.unreadConvs,
     this.lastReadConvs,
+    this.lastMsgConvs,
     this.activeCalls,
     this.spaces,
     this.iceServers = const [],
@@ -2164,6 +2171,8 @@ class GatewayReadyData {
             ?.map((e) => e as String)
             .toList(),
         lastReadConvs = (j['last_read_convs'] as Map<String, dynamic>?)
+            ?.map((k, v) => MapEntry(k, v as String)),
+        lastMsgConvs = (j['last_msg_convs'] as Map<String, dynamic>?)
             ?.map((k, v) => MapEntry(k, v as String)),
         activeCalls = (j['active_calls'] as List<dynamic>?)
             ?.map((e) =>

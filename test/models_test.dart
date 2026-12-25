@@ -1328,6 +1328,24 @@ void main() {
       expect(bot.data.lastReadConvs, isNull);
     });
 
+    test(
+        'READY: each conversation\'s newest message; none from an older '
+        'gateway, nor for a bot', () {
+      final json = _load('ready_event', 'full');
+      final e = dispatch('READY', json) as ReadyEvent;
+      expect(e.data.lastMsgConvs, json['last_msg_convs']);
+      expect(e.data.lastMsgConvs, isNotEmpty);
+      final none =
+          dispatch('READY', _load('ready_event', 'nulls')) as ReadyEvent;
+      expect(none.data.lastMsgConvs, isEmpty);
+      final older =
+          dispatch('READY', _without(json, 'last_msg_convs')) as ReadyEvent;
+      expect(older.data.lastMsgConvs, isNull);
+      final bot =
+          dispatch('READY', _load('bot_ready_event', 'full')) as ReadyEvent;
+      expect(bot.data.lastMsgConvs, isNull);
+    });
+
     test('USER_UPDATE carries the bio, null when there\'s none', () {
       final json = _load('user_update_event', 'full');
       final e = dispatch('USER_UPDATE', json) as UserUpdatedEvent;

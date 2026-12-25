@@ -68,8 +68,9 @@ class VoiceStates {
   final _versions = <String, int>{};
 
   /// Everyone in voice, by room (or call) ID, then by user ID. Unmodifiable.
-  Map<String, Map<String, VoiceParticipant>> get rooms => Map.unmodifiable(
-      _rooms.map((roomId, users) => MapEntry(roomId, Map.unmodifiable(users))));
+  Map<String, Map<String, VoiceParticipant>> get rooms =>
+      Map.unmodifiable(_rooms.map((roomId, users) =>
+          MapEntry(roomId, Map<String, VoiceParticipant>.unmodifiable(users))));
 
   /// Who's in [roomId]: none when nobody is.
   List<VoiceParticipant> participantsIn(String roomId) =>

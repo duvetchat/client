@@ -23,6 +23,8 @@
   `UserStatus.invisible` (4), which `setStatus` refused with an
   `ArgumentError`. `toStringLabel` read an idle user as `offline`; an
   invisible one does read so, as everyone sees them offline.
+- `VoiceStates.rooms` threw a `TypeError` once anyone was in voice
+  (duvetchat/client#87).
 
 ## 4.0.0 – 2026-12-01
 

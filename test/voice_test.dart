@@ -280,6 +280,21 @@ void main() {
       expect((deafened.serverMuted, deafened.serverDeafened), (false, true));
     });
 
+    test('rooms has everyone in voice, by room and user', () {
+      final states = VoiceStates()
+        ..apply(_state('r1', 'maya', 1))
+        ..apply(_state('r1', 'leo', 2))
+        ..apply(_state('c1', 'ana', 3));
+      expect(
+          states.rooms
+              .map((room, users) => MapEntry(room, users.keys.toList())),
+          {
+            'r1': ['maya', 'leo'],
+            'c1': ['ana'],
+          });
+      expect(() => states.rooms['r1']!.clear(), throwsUnsupportedError);
+    });
+
     test('a forgotten room is empty', () {
       final states = VoiceStates()..apply(_state('c1', 'maya', 1));
       states.forget('c1');

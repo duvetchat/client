@@ -200,6 +200,46 @@ void main() {
       }
     });
 
+    test('how a mention looks, or none', () {
+      // A user as each answer and event carries one. READY's own user has it
+      // once the gateway does: its fixture is the gateway's.
+      final reads = {
+        'user': (Map<String, dynamic> j) =>
+            GatewayUser.fromJson(j).mentionStyle,
+        'user_me': (Map<String, dynamic> j) =>
+            UserMeResult.fromJson(j).mentionStyle,
+        'user_update_event': (Map<String, dynamic> j) =>
+            UserUpdateEvent.fromJson(j).mentionStyle,
+        'space_member': (Map<String, dynamic> j) =>
+            SpaceMemberWithUser.fromJson(j).user.mentionStyle,
+        'friend': (Map<String, dynamic> j) =>
+            Friend.fromJson(j).user!.mentionStyle,
+        'conversation_member_row': (Map<String, dynamic> j) =>
+            ConversationMember.fromJson(j).user!.mentionStyle,
+      };
+      for (final MapEntry(key: name, value: read) in reads.entries) {
+        final style = read(_load(name, 'full'))!;
+        expect(style.colors, ['s-string'], reason: name);
+        expect(style.emoji, 's-string', reason: name);
+        expect(read(_load(name, 'nulls')), isNull, reason: name);
+      }
+      // An API from before mention styles leaves it out: none.
+      for (final name in ['user', 'user_me', 'user_update_event']) {
+        expect(reads[name]!(_without(_load(name, 'full'), 'mention_style')),
+            isNull,
+            reason: name);
+      }
+      final plain = MentionStyle.fromJson({
+        'colors': ['#ff0000', '#00ff00'],
+        'emoji': null,
+      });
+      expect((plain.colors.length, plain.emoji), (2, null));
+      expect(plain.toJson(), {
+        'colors': ['#ff0000', '#00ff00'],
+        'emoji': null,
+      });
+    });
+
     test('a bio, or none', () {
       // A user as each answer and event carries one.
       final reads = {

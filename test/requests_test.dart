@@ -1850,6 +1850,10 @@ void main() {
       // The custom status, an empty text or emoji clearing it.
       await c.api.updateUser(statusText: 'Shipping', statusEmoji: '🚀');
       await c.api.updateUser(statusEmoji: '');
+      // How a mention looks, whole, and null to clear it.
+      const style = MentionStyle(colors: ['#7c5cff', '#ff5c8a'], emoji: '🚀');
+      await c.api.updateUser(mentionStyle: style);
+      await c.api.updateUser(clearMentionStyle: true);
       expect(c.sent[0].json, {'username': 'me'});
       expect(c.sent[1].json, {'alias': null});
       expect(c.sent[2].json, {'alias': 'Me', 'bio': 'Hi 👋'});
@@ -1859,6 +1863,13 @@ void main() {
       expect(c.sent[6].json, {'avatar': 'a.png', 'banner': 'b.png'});
       expect(c.sent[7].json, {'status_text': 'Shipping', 'status_emoji': '🚀'});
       expect(c.sent[8].json, {'status_emoji': ''});
+      expect(c.sent[9].json, {
+        'mention_style': {
+          'colors': ['#7c5cff', '#ff5c8a'],
+          'emoji': '🚀',
+        },
+      });
+      expect(c.sent[10].json, {'mention_style': null});
     });
 
     test('setStatus chooses any status but offline', () async {

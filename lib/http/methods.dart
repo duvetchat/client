@@ -40,6 +40,10 @@ const maxBioLength = 190;
 /// may be once trimmed, in characters counted as [maxBioLength]'s are.
 const maxStatusTextLength = 128;
 
+/// How many colors a [MentionStyle] ([RestMethods.updateUser]'s
+/// `mentionStyle`) has at most.
+const maxMentionColors = 6;
+
 /// A file part of a multipart request.
 typedef FilePart = ({String field, List<int> bytes, String filename});
 
@@ -1484,6 +1488,12 @@ mixin RestMethods {
   /// which it keeps fully qualified, or the ID of a custom emoji of a space
   /// the user is in. Anything else is a 400. An API from before custom
   /// statuses ignores both.
+  ///
+  /// [mentionStyle] is how the user's `@mention` looks, sent whole, and
+  /// [clearMentionStyle] sends null, for each client's own look. The API takes
+  /// 1 to [maxMentionColors] colors, each `#rrggbb`, and an emoji as
+  /// [statusEmoji] is, or none; anything else is a 400. An API from before
+  /// mention styles ignores it.
   Future<UserMeResult> updateUser({
     String? username,
     String? alias,
@@ -1495,6 +1505,8 @@ mixin RestMethods {
     String? bio,
     String? statusText,
     String? statusEmoji,
+    MentionStyle? mentionStyle,
+    bool clearMentionStyle = false,
   }) async {
     final response =
         await request('PATCH', '/api/users/@me', 'update user', json: {
@@ -1505,6 +1517,8 @@ mixin RestMethods {
       if (bio != null) 'bio': bio,
       if (statusText != null) 'status_text': statusText,
       if (statusEmoji != null) 'status_emoji': statusEmoji,
+      if (mentionStyle != null || clearMentionStyle)
+        'mention_style': mentionStyle?.toJson(),
     });
     return UserMeResult.fromJson(_decodeMap(response));
   }

@@ -264,6 +264,61 @@ void main() {
           }).defaultStickerId,
           's-string');
     });
+
+    test('where a forward comes from, null on any other message', () {
+      for (final name in [
+        'message_response',
+        'message_create',
+        'thread_message',
+        'message_model'
+      ]) {
+        final json = _load(name, 'full');
+        final origin = GatewayMessage.fromJson(json).forwardedFrom!;
+        final sent = json['forwarded_from'] as Map<String, dynamic>;
+        expect((
+          origin.messageId,
+          origin.roomId,
+          origin.spaceId,
+          origin.authorId
+        ), (
+          sent['message_id'],
+          sent['room_id'],
+          sent['space_id'],
+          sent['author_id']
+        ), reason: name);
+        expect(origin.authorId, isNotNull, reason: name);
+        // A message whose author the API doesn't know.
+        final unknown =
+            GatewayMessage.fromJson({..._load(name, 'partial'), 'room_id': 'r'})
+                .forwardedFrom!;
+        expect(unknown.authorId, isNull, reason: name);
+        // The API leaves it out of every other message.
+        expect(_load(name, 'nulls').containsKey('forwarded_from'), isFalse,
+            reason: name);
+        expect(
+            GatewayMessage.fromJson(_variants(name, always: room)['nulls']!)
+                .forwardedFrom,
+            isNull,
+            reason: name);
+      }
+      expect(
+          MessageSearchResponse.fromJson(
+                  _load('message_search', 'full'), GatewayMessage.fromJson)
+              .messages
+              .first
+              .forwardedFrom,
+          isNotNull);
+      expect(
+          GatewayMessage.fromJson(_load('message_update', 'full'))
+              .forwardedFrom,
+          isNull);
+      expect(
+          Message.fromJson({
+            ..._load('message_model', 'full'),
+            'author_name': 'a',
+          }).forwardedFrom,
+          isNotNull);
+    });
     _parses('message_response', GatewayMessage.fromJson, always: room);
     _parses('thread_message', GatewayMessage.fromJson, always: room);
     _parses('message_create', GatewayMessage.fromJson, always: room);

@@ -1,3 +1,17 @@
+## Unreleased
+
+### Added
+
+- **Forwards** (duvetchat/client#80), which the API has since duvetchat/api#469.
+  - `GatewayMessage.forwardedFrom` (and `Message`'s) is a `ForwardOrigin`: the
+    message a forward copies, its room and space, and who wrote it, its author
+    or, for a webhook's, its webhook (null when it has neither). Null on every
+    other message, and in MESSAGE_UPDATE, which leaves it out.
+  - `forwardMessage(roomId, fromRoomId:, messageId:, nonce:)` forwards a
+    room's message to another room, and answers the copy it posts. The API
+    takes nothing else with a forward but its nonce, so it isn't an argument
+    of `sendMessage`.
+
 ## 4.0.0 – 2026-12-01
 
 ### Breaking changes

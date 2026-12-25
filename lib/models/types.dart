@@ -585,6 +585,36 @@ class InteractionUser {
         avatar = j['avatar'] as String?;
 }
 
+/// Where a forwarded message comes from (`forwarded_from`). The API writes it
+/// as the message is forwarded and never changes it: the message or the room it
+/// names may be gone since, and its reader may not be able to view them.
+class ForwardOrigin {
+  /// The message it copies; for a forward of a forward, the first one, whose
+  /// author wrote what it says.
+  final String messageId;
+  final String roomId;
+  final String spaceId;
+
+  /// Who wrote that message: its author or, for a webhook's, its webhook. Null
+  /// when it has neither.
+  final String? authorId;
+
+  const ForwardOrigin(
+      {required this.messageId,
+      required this.roomId,
+      required this.spaceId,
+      this.authorId});
+
+  ForwardOrigin.fromJson(Map<String, dynamic> j)
+      : messageId = j['message_id'] as String,
+        roomId = j['room_id'] as String,
+        spaceId = j['space_id'] as String,
+        authorId = j['author_id'] as String?;
+}
+
+ForwardOrigin? _forwardOrigin(Object? j) =>
+    j == null ? null : ForwardOrigin.fromJson(j as Map<String, dynamic>);
+
 class GatewayMessage {
   final String id;
   final String roomId;
@@ -625,6 +655,10 @@ class GatewayMessage {
   /// Set on the messages a bot sends for an interaction.
   final InteractionMetadata? interactionMetadata;
 
+  /// Where a forwarded message comes from; null on every other message.
+  /// MESSAGE_UPDATE leaves it out, a forward's too.
+  final ForwardOrigin? forwardedFrom;
+
   const GatewayMessage({
     required this.id,
     required this.roomId,
@@ -649,6 +683,7 @@ class GatewayMessage {
     this.flags = 0,
     this.components,
     this.interactionMetadata,
+    this.forwardedFrom,
   });
 
   GatewayMessage.fromJson(Map<String, dynamic> j)
@@ -692,7 +727,8 @@ class GatewayMessage {
         interactionMetadata = j['interaction_metadata'] != null
             ? InteractionMetadata.fromJson(
                 j['interaction_metadata'] as Map<String, dynamic>)
-            : null;
+            : null,
+        forwardedFrom = _forwardOrigin(j['forwarded_from']);
 }
 
 DateTime? _parseDate(Object? v) =>
@@ -720,6 +756,9 @@ class Message {
   /// most: this or [stickerAttachmentId].
   final String? defaultStickerId;
 
+  /// Where a forwarded message comes from; null on every other message.
+  final ForwardOrigin? forwardedFrom;
+
   const Message({
     required this.id,
     required this.content,
@@ -737,6 +776,7 @@ class Message {
     this.reactions,
     this.stickerAttachmentId,
     this.defaultStickerId,
+    this.forwardedFrom,
   });
 
   Message.fromJson(Map<String, dynamic> j)
@@ -764,7 +804,8 @@ class Message {
             ?.map((e) => MessageReaction.fromJson(e as Map<String, dynamic>))
             .toList(),
         stickerAttachmentId = j['sticker_attachment_id'] as String?,
-        defaultStickerId = j['default_sticker_id'] as String?;
+        defaultStickerId = j['default_sticker_id'] as String?,
+        forwardedFrom = _forwardOrigin(j['forwarded_from']);
 }
 
 // ---------------------------------------------------------------------------

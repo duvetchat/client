@@ -686,6 +686,30 @@ mixin RestMethods {
     return GatewayMessage.fromJson(_decodeMap(response));
   }
 
+  /// Forwards the message [messageId] of the room [fromRoomId] to the room: it
+  /// posts a copy of its text, type, embeds, sticker and files, as the user's,
+  /// whose [GatewayMessage.forwardedFrom] says where it came from. It takes
+  /// viewing the message's room, of any space the user is in, besides sending
+  /// messages in this one, and carries nothing of its own but [nonce]. It
+  /// mentions nobody, and can't be edited.
+  ///
+  /// A message that's gone is a 404, and one in a room the user can't view a
+  /// 403. A notice, a message made of components and one with nothing to copy
+  /// can't be forwarded (a 400), nor can a conversation's messages, which are
+  /// end-to-end encrypted.
+  Future<GatewayMessage> forwardMessage(String roomId,
+      {required String fromRoomId,
+      required String messageId,
+      String? nonce}) async {
+    final response = await request(
+        'POST', '/api/rooms/$roomId/messages', 'forward message',
+        json: {
+          'forward': {'room_id': fromRoomId, 'message_id': messageId},
+          if (nonce != null) 'nonce': nonce,
+        });
+    return GatewayMessage.fromJson(_decodeMap(response));
+  }
+
   /// Sends a voice message to the room: [audio] is a recording in [format],
   /// `webm` (WebM/Opus, as the desktop app records), `ogg` (Ogg/Opus) or `m4a`
   /// (AAC in MP4).

@@ -454,6 +454,34 @@ void main() {
       expect(c.sent, isEmpty);
     });
 
+    test('forwardMessage names the message, with its nonce and nothing else',
+        () async {
+      final c = _client((_) => {
+            ..._message,
+            'forwarded_from': {
+              'message_id': 'm0',
+              'room_id': 'r0',
+              'space_id': 's0',
+              'author_id': null,
+            },
+          });
+      final forward = await c.api
+          .forwardMessage('r1', fromRoomId: 'r0', messageId: 'm0', nonce: 'n1');
+      await c.api.forwardMessage('r1', fromRoomId: 'r0', messageId: 'm0');
+      expect((c.sent[0].method, c.sent[0].path),
+          ('POST', '/api/rooms/r1/messages'));
+      // Any content, an empty one aside, is a 400 from the API.
+      expect(c.sent[0].json, {
+        'forward': {'room_id': 'r0', 'message_id': 'm0'},
+        'nonce': 'n1',
+      });
+      expect(c.sent[1].json, {
+        'forward': {'room_id': 'r0', 'message_id': 'm0'},
+      });
+      expect((forward.forwardedFrom!.messageId, forward.forwardedFrom!.spaceId),
+          ('m0', 's0'));
+    });
+
     test('a reply that doesn\'t mention its author: allowed_mentions',
         () async {
       final dir = Directory.systemTemp.createTempSync('duvet_test');

@@ -7,6 +7,7 @@ export 'package:duvet_client/http/methods.dart'
         FilePart,
         membersPageSize,
         maxBioLength,
+        maxMentionColors,
         maxStatusTextLength;
 export 'package:duvet_client/http/e2e.dart' show E2eApi;
 export 'package:duvet_client/http/ack.dart' show ackInterval;

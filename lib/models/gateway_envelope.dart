@@ -104,6 +104,10 @@ class GatewayEnvelope {
       case 'NOTIFICATION_SETTINGS_UPDATE':
         return NotificationSettingsUpdatedEvent(
             NotificationSettingsUpdateEvent.fromJson(d));
+      case 'FAVOURITE_ADD':
+        return FavouriteAddedEvent(Favourite.fromJson(d));
+      case 'FAVOURITE_REMOVE':
+        return FavouriteRemovedEvent(FavouriteRemoveEvent.fromJson(d));
       case 'GUILD_MEMBER_ADD':
         return GuildMemberAddedEvent(GuildMemberAddEvent.fromJson(d));
       case 'GUILD_MEMBER_REMOVE':

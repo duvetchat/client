@@ -40,6 +40,10 @@ const maxBioLength = 190;
 /// may be once trimmed, in characters counted as [maxBioLength]'s are.
 const maxStatusTextLength = 128;
 
+/// How many colors a [MentionStyle] ([RestMethods.updateUser]'s
+/// `mentionStyle`) has at most.
+const maxMentionColors = 6;
+
 /// A file part of a multipart request.
 typedef FilePart = ({String field, List<int> bytes, String filename});
 
@@ -686,6 +690,30 @@ mixin RestMethods {
     return GatewayMessage.fromJson(_decodeMap(response));
   }
 
+  /// Forwards the message [messageId] of the room [fromRoomId] to the room: it
+  /// posts a copy of its text, type, embeds, sticker and files, as the user's,
+  /// whose [GatewayMessage.forwardedFrom] says where it came from. It takes
+  /// viewing the message's room, of any space the user is in, besides sending
+  /// messages in this one, and carries nothing of its own but [nonce]. It
+  /// mentions nobody, and can't be edited.
+  ///
+  /// A message that's gone is a 404, and one in a room the user can't view a
+  /// 403. A notice, a message made of components and one with nothing to copy
+  /// can't be forwarded (a 400), nor can a conversation's messages, which are
+  /// end-to-end encrypted.
+  Future<GatewayMessage> forwardMessage(String roomId,
+      {required String fromRoomId,
+      required String messageId,
+      String? nonce}) async {
+    final response = await request(
+        'POST', '/api/rooms/$roomId/messages', 'forward message',
+        json: {
+          'forward': {'room_id': fromRoomId, 'message_id': messageId},
+          if (nonce != null) 'nonce': nonce,
+        });
+    return GatewayMessage.fromJson(_decodeMap(response));
+  }
+
   /// Sends a voice message to the room: [audio] is a recording in [format],
   /// `webm` (WebM/Opus, as the desktop app records), `ogg` (Ogg/Opus) or `m4a`
   /// (AAC in MP4).
@@ -1315,6 +1343,20 @@ mixin RestMethods {
     return _decodeList(response, DirectMessage.fromJson);
   }
 
+  /// A page of the user's calls: the call notices ([MessageType.call]) of
+  /// every conversation they're in, each since they joined it, newest first.
+  /// [limit] of them, 1 to 100 (a 400 past those), from before the message ID
+  /// [before] (the newest without it). The next page starts before the last
+  /// one's [DirectMessage.id], and a page shorter than [limit] is the last. A
+  /// call that ends since reaches the conversation as its DM_MESSAGE_CREATE.
+  Future<List<DirectMessage>> getCallHistory(
+      {String? before, int limit = 50}) async {
+    final response = await request(
+        'GET', '/api/users/@me/calls', 'get call history',
+        query: {'limit': limit, 'before': before});
+    return _decodeList(response, DirectMessage.fromJson);
+  }
+
   Future<DirectMessage> getDirectMessageById(
       String conversationId, String messageId) async {
     final response = await request(
@@ -1446,6 +1488,12 @@ mixin RestMethods {
   /// which it keeps fully qualified, or the ID of a custom emoji of a space
   /// the user is in. Anything else is a 400. An API from before custom
   /// statuses ignores both.
+  ///
+  /// [mentionStyle] is how the user's `@mention` looks, sent whole, and
+  /// [clearMentionStyle] sends null, for each client's own look. The API takes
+  /// 1 to [maxMentionColors] colors, each `#rrggbb`, and an emoji as
+  /// [statusEmoji] is, or none; anything else is a 400. An API from before
+  /// mention styles ignores it.
   Future<UserMeResult> updateUser({
     String? username,
     String? alias,
@@ -1457,6 +1505,8 @@ mixin RestMethods {
     String? bio,
     String? statusText,
     String? statusEmoji,
+    MentionStyle? mentionStyle,
+    bool clearMentionStyle = false,
   }) async {
     final response =
         await request('PATCH', '/api/users/@me', 'update user', json: {
@@ -1467,6 +1517,8 @@ mixin RestMethods {
       if (bio != null) 'bio': bio,
       if (statusText != null) 'status_text': statusText,
       if (statusEmoji != null) 'status_emoji': statusEmoji,
+      if (mentionStyle != null || clearMentionStyle)
+        'mention_style': mentionStyle?.toJson(),
     });
     return UserMeResult.fromJson(_decodeMap(response));
   }
@@ -1506,16 +1558,18 @@ mixin RestMethods {
     }
   }
 
-  /// Chooses the user's status: [UserStatus.online] or [UserStatus.dnd] (do
-  /// not disturb), which the people they share a space with see while they're
-  /// connected; every session of theirs gets it as USER_STATUS_UPDATE.
-  /// Answers the user, with [UserMeResult.status]. Offline isn't a choice (an
-  /// [ArgumentError]: the gateway says it when they have no connection), and
-  /// a bot can't choose (403).
+  /// Chooses the user's status: [UserStatus.online], [UserStatus.dnd] (do not
+  /// disturb) or [UserStatus.idle], which the people they share a space with
+  /// see while they're connected, or [UserStatus.invisible], with which they
+  /// see the user offline. Every session of the user gets what the others see
+  /// as USER_STATUS_UPDATE. Answers the user, with [UserMeResult.status].
+  /// Offline isn't a choice (an [ArgumentError]: the gateway says it when they
+  /// have no connection), and a bot can't choose (403).
   Future<UserMeResult> setStatus(UserStatus status) async {
-    if (status != UserStatus.online && status != UserStatus.dnd) {
-      throw ArgumentError.value(
-          status.value, 'status', 'must be online (1) or dnd (2)');
+    if (status.value < UserStatus.online.value ||
+        status.value > UserStatus.invisible.value) {
+      throw ArgumentError.value(status.value, 'status',
+          'must be online (1), dnd (2), idle (3) or invisible (4)');
     }
     final response = await request('PUT', '/api/users/@me/status', 'set status',
         json: {'status': status.value});
@@ -1556,6 +1610,40 @@ mixin RestMethods {
     await request('DELETE', '/api/users/@me/notification-settings/$targetId',
         'clear notification level');
   }
+
+  // Favourites (a bot gets 403 from all three)
+
+  /// The user's favourite emojis and stickers, all of them, in the order they
+  /// added them. FAVOURITE_ADD and FAVOURITE_REMOVE keep the list current
+  /// while a client is connected.
+  Future<List<Favourite>> getFavourites() async {
+    final response =
+        await request('GET', '/api/users/@me/favourites', 'get favourites');
+    return _decodeList(response, Favourite.fromJson);
+  }
+
+  /// Makes an emoji or a sticker a favourite of the user's: [target] names it
+  /// as its [kind] says (see [FavouriteKind]). It has to be there (a 404
+  /// otherwise), and theirs to use: a custom emoji or a space's sticker of a
+  /// space they aren't in is a 403. A user has 200 emojis and 100 stickers at
+  /// most (a 400 past either), a deleted one counting until it's removed. One
+  /// they have already is answered as it was. Every session of theirs gets
+  /// FAVOURITE_ADD for a new one.
+  Future<Favourite> addFavourite(FavouriteKind kind, String target) async {
+    final response =
+        await request('PUT', _favouritePath(kind, target), 'add favourite');
+    return Favourite.fromJson(_decodeMap(response));
+  }
+
+  /// Removes one of the user's favourites, whatever became of its emoji, its
+  /// sticker or its space; one they don't have is left as it is. Every session
+  /// of theirs gets FAVOURITE_REMOVE when they had it.
+  Future<void> removeFavourite(FavouriteKind kind, String target) async {
+    await request('DELETE', _favouritePath(kind, target), 'remove favourite');
+  }
+
+  String _favouritePath(FavouriteKind kind, String target) =>
+      '/api/users/@me/favourites/${kind.value}/${Uri.encodeComponent(target)}';
 
   /// Makes [fid], the phone's Firebase Installation ID, the session's push
   /// registration: the user's messages that notify reach the phone as FCM data

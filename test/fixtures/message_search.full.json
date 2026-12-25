@@ -245,7 +245,13 @@
         "flags": 2,
         "badges": 2,
         "status_text": "s-string",
-        "status_emoji": "s-string"
+        "status_emoji": "s-string",
+        "mention_style": {
+          "colors": [
+            "s-string"
+          ],
+          "emoji": "s-string"
+        }
       },
       "member_alias": "s-string",
       "referenced_message": {
@@ -259,6 +265,12 @@
         "author_name": "s-string",
         "author_avatar": "s-string",
         "created_at": "2026-10-22T10:00:00.123456789Z"
+      },
+      "forwarded_from": {
+        "message_id": "12020202-0202-7002-8002-020202020202",
+        "room_id": "12020202-0202-7002-8002-020202020202",
+        "space_id": "12020202-0202-7002-8002-020202020202",
+        "author_id": "13020202-0202-7002-8002-020202020202"
       },
       "attachments": [
         {

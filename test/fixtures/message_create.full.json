@@ -47,7 +47,13 @@
     "flags": 2,
     "badges": 2,
     "status_text": "s-string",
-    "status_emoji": "s-string"
+    "status_emoji": "s-string",
+    "mention_style": {
+      "colors": [
+        "s-string"
+      ],
+      "emoji": "s-string"
+    }
   },
   "referenced_message": {
     "type": 2,
@@ -268,5 +274,11 @@
     "interacted_message_id": "12020202-0202-7002-8002-020202020202",
     "original_response_message_id": "12020202-0202-7002-8002-020202020202",
     "name": "s-string"
+  },
+  "forwarded_from": {
+    "message_id": "11020202-0202-7002-8002-020202020202",
+    "room_id": "11020202-0202-7002-8002-020202020202",
+    "space_id": "11020202-0202-7002-8002-020202020202",
+    "author_id": "12020202-0202-7002-8002-020202020202"
   }
 }

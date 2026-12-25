@@ -48,7 +48,11 @@
     "flags": 2,
     "badges": 2,
     "status_text": null,
-    "status_emoji": null
+    "status_emoji": null,
+    "mention_style": {
+      "colors": [],
+      "emoji": null
+    }
   },
   "member_alias": null,
   "referenced_message": {
@@ -59,6 +63,12 @@
     "mention_author": false,
     "author_id": "s-string",
     "author_name": "s-string"
+  },
+  "forwarded_from": {
+    "message_id": "11020202-0202-7002-8002-020202020202",
+    "room_id": "11020202-0202-7002-8002-020202020202",
+    "space_id": "11020202-0202-7002-8002-020202020202",
+    "author_id": null
   },
   "attachments": [],
   "reactions": [],

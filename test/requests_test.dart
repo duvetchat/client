@@ -454,6 +454,34 @@ void main() {
       expect(c.sent, isEmpty);
     });
 
+    test('forwardMessage names the message, with its nonce and nothing else',
+        () async {
+      final c = _client((_) => {
+            ..._message,
+            'forwarded_from': {
+              'message_id': 'm0',
+              'room_id': 'r0',
+              'space_id': 's0',
+              'author_id': null,
+            },
+          });
+      final forward = await c.api
+          .forwardMessage('r1', fromRoomId: 'r0', messageId: 'm0', nonce: 'n1');
+      await c.api.forwardMessage('r1', fromRoomId: 'r0', messageId: 'm0');
+      expect((c.sent[0].method, c.sent[0].path),
+          ('POST', '/api/rooms/r1/messages'));
+      // Any content, an empty one aside, is a 400 from the API.
+      expect(c.sent[0].json, {
+        'forward': {'room_id': 'r0', 'message_id': 'm0'},
+        'nonce': 'n1',
+      });
+      expect(c.sent[1].json, {
+        'forward': {'room_id': 'r0', 'message_id': 'm0'},
+      });
+      expect((forward.forwardedFrom!.messageId, forward.forwardedFrom!.spaceId),
+          ('m0', 's0'));
+    });
+
     test('a reply that doesn\'t mention its author: allowed_mentions',
         () async {
       final dir = Directory.systemTemp.createTempSync('duvet_test');
@@ -1282,6 +1310,66 @@ void main() {
     });
   });
 
+  group('favourites', () {
+    // A favourite, as the API's fixture has it.
+    final favourite =
+        jsonDecode(File('test/fixtures/favourite.full.json').readAsStringSync())
+            as Map<String, dynamic>;
+
+    test('getFavourites lists the user\'s, in the order they come', () async {
+      final c = _client((_) => [
+            favourite,
+            {...favourite, 'kind': 0, 'target': '🔥'}
+          ]);
+      final favourites = await c.api.getFavourites();
+      expect((c.sent.single.method, c.sent.single.path),
+          ('GET', '/api/users/@me/favourites'));
+      expect(favourites.map((f) => (f.kind, f.target)), [
+        (FavouriteKind.sticker, favourite['target']),
+        (FavouriteKind.unicodeEmoji, '🔥')
+      ]);
+    });
+
+    test('addFavourite puts it by its kind and its target, encoded, no body',
+        () async {
+      final c = _client((_) => http.Response(jsonEncode(favourite), 201,
+          headers: {'content-type': 'application/json'}));
+      final added = await c.api.addFavourite(FavouriteKind.sticker, 's1');
+      await c.api.addFavourite(FavouriteKind.unicodeEmoji, '#️⃣');
+      await c.api.addFavourite(FavouriteKind.customEmoji, 'e1');
+      await c.api.addFavourite(FavouriteKind.defaultSticker, 'ghost/wave');
+      expect(added.sticker!.id,
+          (favourite['sticker'] as Map<String, dynamic>)['id']);
+      expect(c.sent.map((s) => (s.method, s.path)), [
+        ('PUT', '/api/users/@me/favourites/2/s1'),
+        // A bare # would end the path.
+        ('PUT', '/api/users/@me/favourites/0/%23%EF%B8%8F%E2%83%A3'),
+        ('PUT', '/api/users/@me/favourites/1/e1'),
+        ('PUT', '/api/users/@me/favourites/3/ghost%2Fwave'),
+      ]);
+      expect((c.sent.first.request.body, c.sent.first.contentType), ('', null));
+    });
+
+    test('removeFavourite deletes it the same way', () async {
+      final c = _client((_) => http.Response('', 204));
+      await c.api.removeFavourite(FavouriteKind.unicodeEmoji, '🔥');
+      await c.api.removeFavourite(FavouriteKind.defaultSticker, 'ghost/wave');
+      expect(c.sent.map((s) => (s.method, s.path)), [
+        ('DELETE', '/api/users/@me/favourites/0/%F0%9F%94%A5'),
+        ('DELETE', '/api/users/@me/favourites/3/ghost%2Fwave'),
+      ]);
+    });
+
+    test('an API without them answers a 404, which its caller can tell',
+        () async {
+      final c = _client((_) => http.Response('404 page not found', 404));
+      await expectLater(
+          c.api.getFavourites(),
+          throwsA(isA<DuvetApiException>()
+              .having((e) => e.statusCode, 'statusCode', 404)));
+    });
+  });
+
   group('notification levels', () {
     // A level, as the API's fixture has it.
     final setting = jsonDecode(
@@ -1429,6 +1517,35 @@ void main() {
         'count': ['100'],
         'after': ['d0'],
       });
+    });
+
+    test('getCallHistory pages by message ID, 50 at a time unless told',
+        () async {
+      final notice = {
+        ...dm,
+        'content': null,
+        'type': 3,
+        'call': {
+          'participants': ['u1', 'u2'],
+          'started_at': _time,
+          'ended_at': _time,
+        },
+      };
+      final c = _client((_) => [notice]);
+      final calls = await c.api.getCallHistory();
+      await c.api.getCallHistory(before: calls.last.id, limit: 100);
+      expect((c.sent[0].method, c.sent[0].path),
+          ('GET', '/api/users/@me/calls'));
+      expect(c.sent[0].query, {
+        'limit': ['50'],
+      });
+      expect(c.sent[1].query, {
+        'limit': ['100'],
+        'before': ['d1'],
+      });
+      final call = calls.single;
+      expect((call.type, call.conversationId), (MessageType.call, 'c1'));
+      expect(call.call!.participants, ['u1', 'u2']);
     });
 
     test('a message\'s thread', () async {
@@ -1733,6 +1850,10 @@ void main() {
       // The custom status, an empty text or emoji clearing it.
       await c.api.updateUser(statusText: 'Shipping', statusEmoji: '🚀');
       await c.api.updateUser(statusEmoji: '');
+      // How a mention looks, whole, and null to clear it.
+      const style = MentionStyle(colors: ['#7c5cff', '#ff5c8a'], emoji: '🚀');
+      await c.api.updateUser(mentionStyle: style);
+      await c.api.updateUser(clearMentionStyle: true);
       expect(c.sent[0].json, {'username': 'me'});
       expect(c.sent[1].json, {'alias': null});
       expect(c.sent[2].json, {'alias': 'Me', 'bio': 'Hi 👋'});
@@ -1742,9 +1863,16 @@ void main() {
       expect(c.sent[6].json, {'avatar': 'a.png', 'banner': 'b.png'});
       expect(c.sent[7].json, {'status_text': 'Shipping', 'status_emoji': '🚀'});
       expect(c.sent[8].json, {'status_emoji': ''});
+      expect(c.sent[9].json, {
+        'mention_style': {
+          'colors': ['#7c5cff', '#ff5c8a'],
+          'emoji': '🚀',
+        },
+      });
+      expect(c.sent[10].json, {'mention_style': null});
     });
 
-    test('setStatus chooses online or do not disturb', () async {
+    test('setStatus chooses any status but offline', () async {
       final c = _client((_) => {
             'id': 'u1',
             'username': 'me',
@@ -1761,11 +1889,17 @@ void main() {
       expect(c.sent[0].json, {'status': 2});
       expect(c.sent[1].json, {'status': 1});
       expect(me.status, UserStatus.dnd);
+      await c.api.setStatus(UserStatus.idle);
+      await c.api.setStatus(UserStatus.invisible);
+      expect(c.sent[2].json, {'status': 3});
+      expect(c.sent[3].json, {'status': 4});
 
-      // Offline isn't a choice: nothing is sent.
-      await expectLater(
-          c.api.setStatus(UserStatus.offline), throwsArgumentError);
-      expect(c.sent, hasLength(2));
+      // Offline isn't a choice, nor a status the API doesn't have: nothing is
+      // sent.
+      for (final status in [UserStatus.offline, const UserStatus(5)]) {
+        await expectLater(c.api.setStatus(status), throwsArgumentError);
+      }
+      expect(c.sent, hasLength(4));
     });
 
     test('setStatus: a bot\'s refusal keeps its status and body', () async {

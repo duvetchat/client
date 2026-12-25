@@ -100,6 +100,10 @@ mixin GatewayEvents {
       onEvent.whereType<SpaceBanRemovedEvent>();
   Stream<NotificationSettingsUpdatedEvent> get onNotificationSettingsUpdate =>
       onEvent.whereType<NotificationSettingsUpdatedEvent>();
+  Stream<FavouriteAddedEvent> get onFavouriteAdd =>
+      onEvent.whereType<FavouriteAddedEvent>();
+  Stream<FavouriteRemovedEvent> get onFavouriteRemove =>
+      onEvent.whereType<FavouriteRemovedEvent>();
 
   Stream<RoleCreatedEvent> get onRoleCreate =>
       onEvent.whereType<RoleCreatedEvent>();

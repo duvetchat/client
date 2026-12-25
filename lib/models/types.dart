@@ -3254,6 +3254,9 @@ class ConversationMemberAddEvent {
   final UserStatus? statusId;
   final GatewayUser? user;
 
+  /// How the added member's `@mention` looks, as [GatewayUser.mentionStyle] is.
+  final MentionStyle? mentionStyle;
+
   /// The platforms the added member is connected on, with their status. Null
   /// while they're offline, and from an API before client statuses.
   final ClientStatus? clientStatus;
@@ -3267,6 +3270,7 @@ class ConversationMemberAddEvent {
     this.banner,
     this.statusId,
     this.user,
+    this.mentionStyle,
     this.clientStatus,
   });
   ConversationMemberAddEvent.fromJson(Map<String, dynamic> j)
@@ -3284,6 +3288,7 @@ class ConversationMemberAddEvent {
         user = j['user'] != null
             ? GatewayUser.fromJson(j['user'] as Map<String, dynamic>)
             : null,
+        mentionStyle = _mentionStyle(j['mention_style']),
         clientStatus = _clientStatus(j['client_status']);
 }
 

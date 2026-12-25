@@ -229,6 +229,22 @@ void main() {
             isNull,
             reason: name);
       }
+      // CONVERSATION_MEMBER_ADD has it beside the member's name, null or left
+      // out for none.
+      final added = _load('conversation_member_add_event', 'nulls');
+      ConversationMemberAddEvent add(Object? style) =>
+          ConversationMemberAddEvent.fromJson(
+              {...added, 'mention_style': style});
+      final joined = add({
+        'colors': ['#ff0000'],
+        'emoji': '🚀',
+      }).mentionStyle!;
+      expect((joined.colors.single, joined.emoji), ('#ff0000', '🚀'));
+      expect(add(null).mentionStyle, isNull);
+      expect(
+          ConversationMemberAddEvent.fromJson(_without(added, 'mention_style'))
+              .mentionStyle,
+          isNull);
       final plain = MentionStyle.fromJson({
         'colors': ['#ff0000', '#00ff00'],
         'emoji': null,

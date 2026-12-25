@@ -45,10 +45,11 @@
     sticker is renamed or deleted.
 - **How a user's mention looks** (duvetchat/client#86), for the API version that
   brings mention styles (duvetchat/api#503, not merged yet): `mentionStyle` on
-  `GatewayUser`, `ConversationUser`, `UserMeResult` and `UserUpdateEvent` is a
-  `MentionStyle`, its `colors` (one, or a gradient's stops, each `#rrggbb`) and
-  the `emoji` patterned over them, or null for the client's own look. READY's
-  own user has none until the gateway sends it: `me()` does.
+  `GatewayUser`, `ConversationUser`, `UserMeResult`, `UserUpdateEvent` and
+  `ConversationMemberAddEvent` is a `MentionStyle`, its `colors` (one, or a
+  gradient's stops, each `#rrggbb`) and the `emoji` patterned over them, or
+  null for the client's own look. READY's own user has none until the gateway
+  sends it: `me()` does.
   `updateUser(mentionStyle:)` sets it whole and `clearMentionStyle` clears it;
   a class that overrides `updateUser` has to take both.
 

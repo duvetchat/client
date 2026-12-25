@@ -145,6 +145,23 @@ final class NotificationTarget extends EnumLike<int, NotificationTarget> {
   const NotificationTarget(super.value);
 }
 
+/// What a [Favourite] is, and so what its [Favourite.target] names.
+final class FavouriteKind extends EnumLike<int, FavouriteKind> {
+  /// A Unicode emoji: the emoji itself, in its fully-qualified form.
+  static const unicodeEmoji = FavouriteKind(0);
+
+  /// A custom emoji: its ID ([SpaceEmoji.id]).
+  static const customEmoji = FavouriteKind(1);
+
+  /// A space's sticker: its own ID ([SpaceSticker.id]), not the
+  /// [SpaceSticker.attachmentId] messages name it by.
+  static const sticker = FavouriteKind(2);
+
+  /// A default sticker: its `<pack>/<sticker>` ([DefaultSticker.id]).
+  static const defaultSticker = FavouriteKind(3);
+  const FavouriteKind(super.value);
+}
+
 // ---------------------------------------------------------------------------
 // Embed models
 // ---------------------------------------------------------------------------
@@ -1437,6 +1454,48 @@ class DefaultStickerManifest {
     }
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Favourites
+// ---------------------------------------------------------------------------
+
+/// An emoji or a sticker the user keeps at hand, on their account:
+/// [RestMethods.getFavourites] lists theirs, and FAVOURITE_ADD carries one. A
+/// user has each [kind] and [target] once, until they remove it.
+class Favourite {
+  final FavouriteKind kind;
+
+  /// Which one, as its [kind] names it.
+  final String target;
+
+  /// When the user added it.
+  final DateTime createdAt;
+
+  /// The custom emoji of a [FavouriteKind.customEmoji] as it is now, and the
+  /// sticker of a [FavouriteKind.sticker], whatever space it's of: the user may
+  /// have left it, and then can't send the sticker. Null once it's deleted, and
+  /// for the other kinds.
+  final SpaceEmoji? emoji;
+  final SpaceSticker? sticker;
+
+  const Favourite(
+      {required this.kind,
+      required this.target,
+      required this.createdAt,
+      this.emoji,
+      this.sticker});
+
+  Favourite.fromJson(Map<String, dynamic> j)
+      : kind = FavouriteKind(j['kind'] as int),
+        target = j['target'] as String,
+        createdAt = DateTime.parse(j['created_at'] as String),
+        emoji = j['emoji'] != null
+            ? SpaceEmoji.fromJson(j['emoji'] as Map<String, dynamic>)
+            : null,
+        sticker = j['sticker'] != null
+            ? SpaceSticker.fromJson(j['sticker'] as Map<String, dynamic>)
+            : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -2886,6 +2945,18 @@ class NotificationSettingsUpdateEvent {
             j['level'] != null ? NotificationLevel(j['level'] as int) : null;
 }
 
+/// FAVOURITE_REMOVE's data: the favourite the user removed, by its [kind] and
+/// its [target], written as [Favourite.target] had it.
+class FavouriteRemoveEvent {
+  final FavouriteKind kind;
+  final String target;
+
+  const FavouriteRemoveEvent({required this.kind, required this.target});
+  FavouriteRemoveEvent.fromJson(Map<String, dynamic> j)
+      : kind = FavouriteKind(j['kind'] as int),
+        target = j['target'] as String;
+}
+
 /// SPACE_BAN_REMOVE: a user's ban from a space was lifted, and they can join
 /// it again.
 class SpaceBanRemoveEvent {
@@ -3464,6 +3535,20 @@ class SpaceBanRemovedEvent extends GatewayEventPayload {
 class NotificationSettingsUpdatedEvent extends GatewayEventPayload {
   final NotificationSettingsUpdateEvent data;
   const NotificationSettingsUpdatedEvent(this.data);
+}
+
+/// FAVOURITE_ADD: the user added a favourite, the last of their list, on every
+/// session of theirs.
+class FavouriteAddedEvent extends GatewayEventPayload {
+  final Favourite data;
+  const FavouriteAddedEvent(this.data);
+}
+
+/// FAVOURITE_REMOVE: the user removed a favourite, on every session of theirs.
+/// Neither event comes when its emoji or sticker is renamed or deleted.
+class FavouriteRemovedEvent extends GatewayEventPayload {
+  final FavouriteRemoveEvent data;
+  const FavouriteRemovedEvent(this.data);
 }
 
 class GuildMemberAddedEvent extends GatewayEventPayload {

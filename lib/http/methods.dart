@@ -1597,6 +1597,40 @@ mixin RestMethods {
         'clear notification level');
   }
 
+  // Favourites (a bot gets 403 from all three)
+
+  /// The user's favourite emojis and stickers, all of them, in the order they
+  /// added them. FAVOURITE_ADD and FAVOURITE_REMOVE keep the list current
+  /// while a client is connected.
+  Future<List<Favourite>> getFavourites() async {
+    final response =
+        await request('GET', '/api/users/@me/favourites', 'get favourites');
+    return _decodeList(response, Favourite.fromJson);
+  }
+
+  /// Makes an emoji or a sticker a favourite of the user's: [target] names it
+  /// as its [kind] says (see [FavouriteKind]). It has to be there (a 404
+  /// otherwise), and theirs to use: a custom emoji or a space's sticker of a
+  /// space they aren't in is a 403. A user has 200 emojis and 100 stickers at
+  /// most (a 400 past either), a deleted one counting until it's removed. One
+  /// they have already is answered as it was. Every session of theirs gets
+  /// FAVOURITE_ADD for a new one.
+  Future<Favourite> addFavourite(FavouriteKind kind, String target) async {
+    final response =
+        await request('PUT', _favouritePath(kind, target), 'add favourite');
+    return Favourite.fromJson(_decodeMap(response));
+  }
+
+  /// Removes one of the user's favourites, whatever became of its emoji, its
+  /// sticker or its space; one they don't have is left as it is. Every session
+  /// of theirs gets FAVOURITE_REMOVE when they had it.
+  Future<void> removeFavourite(FavouriteKind kind, String target) async {
+    await request('DELETE', _favouritePath(kind, target), 'remove favourite');
+  }
+
+  String _favouritePath(FavouriteKind kind, String target) =>
+      '/api/users/@me/favourites/${kind.value}/${Uri.encodeComponent(target)}';
+
   /// Makes [fid], the phone's Firebase Installation ID, the session's push
   /// registration: the user's messages that notify reach the phone as FCM data
   /// messages while they have no computer with Duvet open. A session has one:

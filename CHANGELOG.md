@@ -1,5 +1,12 @@
 ## Unreleased
 
+### Breaking changes
+
+- Two events join the sealed `GatewayEventPayload`: `FavouriteAddedEvent` and
+  `FavouriteRemovedEvent` (see "Added"). A `switch` over it without a default
+  case has to handle them, and they no longer come as `UnknownEvent`s: code
+  that read them by `type` and `rawData` has to match their own types.
+
 ### Added
 
 - **Forwards** (duvetchat/client#80), which the API has since duvetchat/api#469.
@@ -15,6 +22,27 @@
   limit:)` pages through the call notices of every conversation the user is
   in, each since they joined it, newest first (`GET /api/users/@me/calls`), as
   `DirectMessage`s with their `call`.
+- **Favourite emojis and stickers** (duvetchat/client#85), which the user's
+  account keeps, for the API version that brings them (duvetchat/api#502, not
+  merged yet): an older one answers the three calls with a 404. The calls are a
+  person's: a bot gets a 403.
+  - `getFavourites()` (`GET /api/users/@me/favourites`) lists the user's, in
+    the order they added them, as `Favourite`s: `kind` (a `FavouriteKind`:
+    `unicodeEmoji`, `customEmoji`, `sticker` for a space's or
+    `defaultSticker`), `target`, which names it as its kind says, `createdAt`,
+    and the custom `emoji` or the space's `sticker` as it is now, null once
+    it's deleted. A space's sticker is named by its own ID, not by the
+    `attachmentId` a message carries.
+  - `addFavourite(kind, target)` and `removeFavourite(kind, target)` (`PUT` and
+    `DELETE /api/users/@me/favourites/:kind/:target`). A user has 200 emojis
+    and 100 stickers at most, and one past either is a 400; an emoji or a
+    sticker that isn't there is a 404, and one of a space they aren't in a 403.
+    Adding one they have, or removing one they don't, changes nothing.
+  - FAVOURITE_ADD (`FavouriteAddedEvent`, a `Favourite`) and FAVOURITE_REMOVE
+    (`FavouriteRemovedEvent`, a `FavouriteRemoveEvent`: `kind` and `target`),
+    with `onFavouriteAdd` and `onFavouriteRemove` on `GatewayEvents`. They go
+    to every session of the user, and neither comes when a favourite's emoji or
+    sticker is renamed or deleted.
 
 ### Fixed
 

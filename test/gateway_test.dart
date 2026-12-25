@@ -44,7 +44,10 @@ class _FakeGateway {
 
   /// The identify payloads, in order.
   final identified = <Map<String, dynamic>>[];
-  final _identifies = StreamController<void>.broadcast();
+
+  /// How many heartbeats were answered.
+  int heartbeats = 0;
+  final _received = StreamController<void>.broadcast();
 
   final _held = <HttpRequest>[];
 
@@ -54,9 +57,16 @@ class _FakeGateway {
       secure: false);
 
   /// Completes once [count] identifies came.
-  Future<void> identifies(int count) async {
-    while (identified.length < count) {
-      await _identifies.stream.first.timeout(const Duration(seconds: 10));
+  Future<void> identifies(int count) =>
+      _until(() => identified.length >= count);
+
+  /// Completes once [count] heartbeats were answered.
+  Future<void> heartbeatsAnswered(int count) =>
+      _until(() => heartbeats >= count);
+
+  Future<void> _until(bool Function() done) async {
+    while (!done()) {
+      await _received.stream.first.timeout(const Duration(seconds: 10));
     }
   }
 
@@ -92,9 +102,11 @@ class _FakeGateway {
                 's': 1,
                 'd': {'type': 'READY', 'data': _ready},
               }));
-              _identifies.add(null);
+              _received.add(null);
             case 'heartbeat':
               socket.add(jsonEncode({'event': 'heartbeat_ack'}));
+              heartbeats++;
+              _received.add(null);
           }
         }, onDone: () => open.remove(socket));
     }
@@ -105,7 +117,7 @@ class _FakeGateway {
       await socket.close();
     }
     await _server.close(force: true);
-    await _identifies.close();
+    await _received.close();
   }
 }
 
@@ -334,6 +346,9 @@ void main() {
     await opened;
     // The socket drops: the next one resumes READY's session.
     await dropAndReconnect();
+    // The heartbeat sent with a resuming identify is answered before its socket
+    // drops.
+    await gateway.heartbeatsAnswered(1);
     // The app names another device: it takes effect on a new session.
     device = later;
     manager.wantFreshSession();

@@ -1459,6 +1459,35 @@ void main() {
       });
     });
 
+    test('getCallHistory pages by message ID, 50 at a time unless told',
+        () async {
+      final notice = {
+        ...dm,
+        'content': null,
+        'type': 3,
+        'call': {
+          'participants': ['u1', 'u2'],
+          'started_at': _time,
+          'ended_at': _time,
+        },
+      };
+      final c = _client((_) => [notice]);
+      final calls = await c.api.getCallHistory();
+      await c.api.getCallHistory(before: calls.last.id, limit: 100);
+      expect((c.sent[0].method, c.sent[0].path),
+          ('GET', '/api/users/@me/calls'));
+      expect(c.sent[0].query, {
+        'limit': ['50'],
+      });
+      expect(c.sent[1].query, {
+        'limit': ['100'],
+        'before': ['d1'],
+      });
+      final call = calls.single;
+      expect((call.type, call.conversationId), (MessageType.call, 'c1'));
+      expect(call.call!.participants, ['u1', 'u2']);
+    });
+
     test('a message\'s thread', () async {
       final c = _client((_) => [
             dm,

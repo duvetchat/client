@@ -11,6 +11,10 @@
     room's message to another room, and answers the copy it posts. The API
     takes nothing else with a forward but its nonce, so it isn't an argument
     of `sendMessage`.
+- **The user's calls** (duvetchat/client#81): `getCallHistory(before:,
+  limit:)` pages through the call notices of every conversation the user is
+  in, each since they joined it, newest first (`GET /api/users/@me/calls`), as
+  `DirectMessage`s with their `call`.
 
 ## 4.0.0 – 2026-12-01
 

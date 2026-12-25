@@ -1339,6 +1339,20 @@ mixin RestMethods {
     return _decodeList(response, DirectMessage.fromJson);
   }
 
+  /// A page of the user's calls: the call notices ([MessageType.call]) of
+  /// every conversation they're in, each since they joined it, newest first.
+  /// [limit] of them, 1 to 100 (a 400 past those), from before the message ID
+  /// [before] (the newest without it). The next page starts before the last
+  /// one's [DirectMessage.id], and a page shorter than [limit] is the last. A
+  /// call that ends since reaches the conversation as its DM_MESSAGE_CREATE.
+  Future<List<DirectMessage>> getCallHistory(
+      {String? before, int limit = 50}) async {
+    final response = await request(
+        'GET', '/api/users/@me/calls', 'get call history',
+        query: {'limit': limit, 'before': before});
+    return _decodeList(response, DirectMessage.fromJson);
+  }
+
   Future<DirectMessage> getDirectMessageById(
       String conversationId, String messageId) async {
     final response = await request(

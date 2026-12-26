@@ -1310,6 +1310,66 @@ void main() {
     });
   });
 
+  group('favourites', () {
+    // A favourite, as the API's fixture has it.
+    final favourite =
+        jsonDecode(File('test/fixtures/favourite.full.json').readAsStringSync())
+            as Map<String, dynamic>;
+
+    test('getFavourites lists the user\'s, in the order they come', () async {
+      final c = _client((_) => [
+            favourite,
+            {...favourite, 'kind': 0, 'target': '🔥'}
+          ]);
+      final favourites = await c.api.getFavourites();
+      expect((c.sent.single.method, c.sent.single.path),
+          ('GET', '/api/users/@me/favourites'));
+      expect(favourites.map((f) => (f.kind, f.target)), [
+        (FavouriteKind.sticker, favourite['target']),
+        (FavouriteKind.unicodeEmoji, '🔥')
+      ]);
+    });
+
+    test('addFavourite puts it by its kind and its target, encoded, no body',
+        () async {
+      final c = _client((_) => http.Response(jsonEncode(favourite), 201,
+          headers: {'content-type': 'application/json'}));
+      final added = await c.api.addFavourite(FavouriteKind.sticker, 's1');
+      await c.api.addFavourite(FavouriteKind.unicodeEmoji, '#️⃣');
+      await c.api.addFavourite(FavouriteKind.customEmoji, 'e1');
+      await c.api.addFavourite(FavouriteKind.defaultSticker, 'ghost/wave');
+      expect(added.sticker!.id,
+          (favourite['sticker'] as Map<String, dynamic>)['id']);
+      expect(c.sent.map((s) => (s.method, s.path)), [
+        ('PUT', '/api/users/@me/favourites/2/s1'),
+        // A bare # would end the path.
+        ('PUT', '/api/users/@me/favourites/0/%23%EF%B8%8F%E2%83%A3'),
+        ('PUT', '/api/users/@me/favourites/1/e1'),
+        ('PUT', '/api/users/@me/favourites/3/ghost%2Fwave'),
+      ]);
+      expect((c.sent.first.request.body, c.sent.first.contentType), ('', null));
+    });
+
+    test('removeFavourite deletes it the same way', () async {
+      final c = _client((_) => http.Response('', 204));
+      await c.api.removeFavourite(FavouriteKind.unicodeEmoji, '🔥');
+      await c.api.removeFavourite(FavouriteKind.defaultSticker, 'ghost/wave');
+      expect(c.sent.map((s) => (s.method, s.path)), [
+        ('DELETE', '/api/users/@me/favourites/0/%F0%9F%94%A5'),
+        ('DELETE', '/api/users/@me/favourites/3/ghost%2Fwave'),
+      ]);
+    });
+
+    test('an API without them answers a 404, which its caller can tell',
+        () async {
+      final c = _client((_) => http.Response('404 page not found', 404));
+      await expectLater(
+          c.api.getFavourites(),
+          throwsA(isA<DuvetApiException>()
+              .having((e) => e.statusCode, 'statusCode', 404)));
+    });
+  });
+
   group('notification levels', () {
     // A level, as the API's fixture has it.
     final setting = jsonDecode(

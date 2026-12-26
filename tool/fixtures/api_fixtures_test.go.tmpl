@@ -120,6 +120,9 @@ func TestWriteFixtures(t *testing.T) {
 	// A notification level, as its list and its PUT answer it, and the event of a change.
 	w("notification_setting", of[q.NotificationSetting])
 	w("notification_settings_update_event", of[ev.NotificationSettingsUpdate])
+	// A favourite emoji or sticker, as the user's list, its PUT and FAVOURITE_ADD (FavouriteAdd = Favourite) have it.
+	w("favourite", of[ev.Favourite])
+	w("favourite_remove_event", of[ev.FavouriteRemove])
 
 	// End-to-end encryption's events (HISTORY_SHARE_CREATE from its shared history's). MLS_PROPOSAL carries an
 	// MLS_COMMIT's data (MlsProposal is MlsCommit), and DEVICE_ADD a device as the list of them has it but for current.

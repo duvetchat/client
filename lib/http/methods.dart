@@ -20,13 +20,22 @@ const _voiceNoteTypes = {
   'm4a': 'audio/mp4',
 };
 
-// How long a storage transfer's start may wait for its answer: the API
-// probes its buckets for 30 s at most before it answers.
-const _transferStarted = Duration(seconds: 60);
+// The waits longer than [slowAnswer], for answers the API gives only once
+// something slow is done. test/slow_routes_test.dart has every call's limit.
 
-// How long a bucket's deletion with its files may wait for its answer, which
-// comes once each file is deleted, as long as their number takes.
+// Files deleted from their storages one after another, as long as their number
+// takes.
 const _filesDeleted = Duration(days: 1);
+
+// An account's deletion, whose transaction the API gives 2 minutes.
+const _accountDeleted = Duration(seconds: 150);
+
+// An upload once its body went, as the desktop's `uploadLimits` have it: the
+// API stores its files one after another, each for 30 s and 1 s more per
+// 256 KiB at most, then 30 s to record it. A second more per 256 KiB is for
+// what was still on its way as the last piece left.
+Duration _uploadStored(int bytes, int files) => Duration(
+    seconds: 60 * (files > 1 ? files : 1) + 2 * (bytes / (256 * 1024)).ceil());
 
 /// How many members a page of [RestMethods.getSpaceMembers] has.
 const membersPageSize = 50;
@@ -106,7 +115,9 @@ mixin RestMethods {
 
   /// How long a request may go without progress before it fails with a
   /// [TimeoutException] ([defaultRequestTimeout]: connecting, sending its body
-  /// and receiving the answer count as progress).
+  /// and receiving the answer count as progress). A call whose answer the API
+  /// gives only once a storage or an email is done waits longer for it, a
+  /// minute or more, and so does an upload once its body went.
   Duration get requestTimeout => defaultRequestTimeout;
 
   // The time a route the API answers slowly may take, [bound], or
@@ -132,7 +143,8 @@ mixin RestMethods {
           'password': password,
           'email': email,
         },
-        renew: false);
+        renew: false,
+        timeout: _patient(slowAnswer));
   }
 
   Future<void> verifyEmail(String token) async {
@@ -141,7 +153,8 @@ mixin RestMethods {
   }
 
   Future<void> sendVerificationEmail() async {
-    await request('POST', '/api/auth/verify/send', 'send verification email');
+    await request('POST', '/api/auth/verify/send', 'send verification email',
+        timeout: _patient(slowAnswer));
   }
 
   /// Sets a new password with the token its email gave, which ends every
@@ -160,12 +173,13 @@ mixin RestMethods {
 
   Future<void> forgotPassword(String email) async {
     await request('POST', '/api/auth/forgot-password', 'send reset email',
-        json: {'email': email}, renew: false);
+        json: {'email': email}, renew: false, timeout: _patient(slowAnswer));
   }
 
   Future<void> sendResetPasswordEmail() async {
     await request(
-        'POST', '/api/auth/reset-password/send', 'send reset password email');
+        'POST', '/api/auth/reset-password/send', 'send reset password email',
+        timeout: _patient(slowAnswer));
   }
 
   Future<void> changeEmail(String token, String email) async {
@@ -176,7 +190,7 @@ mixin RestMethods {
   Future<void> sendChangeEmail(String email) async {
     await request(
         'POST', '/api/auth/change-email/send', 'send email change request',
-        json: {'email': email});
+        json: {'email': email}, timeout: _patient(slowAnswer));
   }
 
   // -------------------------------------------------------------------------
@@ -392,12 +406,14 @@ mixin RestMethods {
   Future<void> deleteSpaceAttachment(
       String spaceId, String attachmentId) async {
     await request('DELETE', '/api/spaces/$spaceId/attachments/$attachmentId',
-        'delete space attachment');
+        'delete space attachment',
+        timeout: _patient(slowAnswer));
   }
 
   Future<void> deleteAllSpaceAttachments(String spaceId) async {
     await request('DELETE', '/api/spaces/$spaceId/attachments',
-        'delete all space attachments');
+        'delete all space attachments',
+        timeout: _patient(_filesDeleted));
   }
 
   // Space buckets
@@ -412,7 +428,7 @@ mixin RestMethods {
       String spaceId, BucketPayload data) async {
     final response = await request(
         'POST', '/api/spaces/$spaceId/buckets', 'create space bucket',
-        json: data.toJson());
+        json: data.toJson(), timeout: _patient(slowAnswer));
     return StorageBucket.fromJson(_decodeMap(response));
   }
 
@@ -420,7 +436,7 @@ mixin RestMethods {
       String spaceId, String bucketId, BucketPayload data) async {
     final response = await request('PATCH',
         '/api/spaces/$spaceId/buckets/$bucketId', 'update space bucket',
-        json: data.toJson());
+        json: data.toJson(), timeout: _patient(slowAnswer));
     return StorageBucket.fromJson(_decodeMap(response));
   }
 
@@ -461,7 +477,7 @@ mixin RestMethods {
       String spaceId, CreateTransferPayload data) async {
     final response = await request('POST',
         '/api/spaces/$spaceId/storage/transfers', 'create space transfer',
-        json: data.toJson(), timeout: _patient(_transferStarted));
+        json: data.toJson(), timeout: _patient(slowAnswer));
     return StorageTransfer.fromJson(_decodeMap(response));
   }
 
@@ -1522,13 +1538,15 @@ mixin RestMethods {
       {List<AccountLeaveStatement> statements = const []}) async {
     const action = 'delete account';
     try {
-      await request('DELETE', '/api/users/@me', action, json: {
-        'password': password,
-        'statements': [
-          for (final s in statements)
-            {'conversation_id': s.conversationId, 'statement': s.statement}
-        ],
-      });
+      await request('DELETE', '/api/users/@me', action,
+          json: {
+            'password': password,
+            'statements': [
+              for (final s in statements)
+                {'conversation_id': s.conversationId, 'statement': s.statement}
+            ],
+          },
+          timeout: _patient(_accountDeleted));
     } on DuvetAuthException catch (e) {
       // A group that holds no leaf of the session's device is a 403 naming it.
       if (_jsonObject(e.body ?? '')
@@ -1648,12 +1666,14 @@ mixin RestMethods {
 
   Future<void> deleteMyAttachment(String id) async {
     await request(
-        'DELETE', '/api/users/@me/attachments/$id', 'delete attachment');
+        'DELETE', '/api/users/@me/attachments/$id', 'delete attachment',
+        timeout: _patient(slowAnswer));
   }
 
   Future<void> deleteAllMyAttachments() async {
     await request(
-        'DELETE', '/api/users/@me/attachments', 'delete all attachments');
+        'DELETE', '/api/users/@me/attachments', 'delete all attachments',
+        timeout: _patient(_filesDeleted));
   }
 
   // Storage buckets
@@ -1667,14 +1687,14 @@ mixin RestMethods {
   Future<StorageBucket> createMyBucket(BucketPayload data) async {
     final response = await request(
         'POST', '/api/users/@me/buckets', 'create bucket',
-        json: data.toJson());
+        json: data.toJson(), timeout: _patient(slowAnswer));
     return StorageBucket.fromJson(_decodeMap(response));
   }
 
   Future<StorageBucket> updateMyBucket(String id, BucketPayload data) async {
     final response = await request(
         'PATCH', '/api/users/@me/buckets/$id', 'update bucket',
-        json: data.toJson());
+        json: data.toJson(), timeout: _patient(slowAnswer));
     return StorageBucket.fromJson(_decodeMap(response));
   }
 
@@ -1709,7 +1729,7 @@ mixin RestMethods {
   Future<StorageTransfer> createMyTransfer(CreateTransferPayload data) async {
     final response = await request(
         'POST', '/api/users/@me/storage/transfers', 'create transfer',
-        json: data.toJson(), timeout: _patient(_transferStarted));
+        json: data.toJson(), timeout: _patient(slowAnswer));
     return StorageTransfer.fromJson(_decodeMap(response));
   }
 
@@ -2013,10 +2033,13 @@ mixin RestMethods {
   /// that has finished since. [action] names it in errors.
   ///
   /// It fails with a [TimeoutException] when [timeout] ([requestTimeout]
-  /// unless given) passes without progress. [onProgress] gets the bytes of the
-  /// body sent so far, and their total; completing [abortTrigger] cancels the
-  /// request, which then fails with an [http.RequestAbortedException]. A
-  /// [root] path is outside `/api` (see [ApiRouter.urlFromPath]).
+  /// unless given) passes without progress; a form, or [bytes], waits longer
+  /// for its answer once it's all sent, as the API stores its files first.
+  /// [onProgress] gets the bytes of the body sent so far, and their total;
+  /// completing [abortTrigger] cancels the request, which then fails with an
+  /// [http.RequestAbortedException] at once, though the API may still do what
+  /// it asks once all of it was sent. A [root] path is outside `/api` (see
+  /// [ApiRouter.urlFromPath]).
   Future<http.Response> request(
     String method,
     String path,
@@ -2070,10 +2093,18 @@ mixin RestMethods {
       return request;
     }
 
-    Future<http.Response> sendOnce() => sendWithin(client, build(),
-        timeout: timeout ?? requestTimeout,
-        abortTrigger: abortTrigger,
-        onProgress: onProgress);
+    final upload = fields != null || files != null || bytes != null;
+    Future<http.Response> sendOnce() {
+      final request = build();
+      return sendWithin(client, request,
+          timeout: timeout ?? requestTimeout,
+          answerTimeout: upload
+              ? _patient(
+                  _uploadStored(request.contentLength ?? 0, files?.length ?? 1))
+              : null,
+          abortTrigger: abortTrigger,
+          onProgress: onProgress);
+    }
 
     final sentWith = authHeaders['Authorization'];
     var response = await sendOnce();

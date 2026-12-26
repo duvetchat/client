@@ -34,6 +34,20 @@
   update for the people in them. `VoiceStates.forgetSpace(spaceId)` does it, and
   `VoiceStates.roomCreated(roomId, spaceId)` tells it of a room made since the
   space's SPACE_CREATE; `WebRTCController` calls both.
+- **The routes the API answers slowly** (duvetchat/client#84) are waited for
+  as long as the desktop waits for them. They failed after 20 s with a
+  `TimeoutException`, while the API went on and did what was asked.
+  - A minute: a bucket created or updated, a file deleted, an email sent
+    (`signIn`, `forgotPassword`, `sendVerificationEmail`,
+    `sendResetPasswordEmail`, `sendChangeEmail`), and each part of an encrypted
+    file read back (`E2eApi.signedFile`).
+  - Two and a half: `deleteAccount`. As long as it takes (a day):
+    `deleteAllMyAttachments` and `deleteAllSpaceAttachments`.
+  - An upload, once it's all sent: a minute a file, and 2 s more per 256 KiB.
+    While it's being sent, `requestTimeout` still ends one that stalls.
+
+  A longer `requestTimeout` still applies to all of them, and a cancelled one
+  ends at once.
 
 ## 4.0.0 – 2026-12-01
 

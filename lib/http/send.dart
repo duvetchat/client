@@ -10,22 +10,31 @@ import 'package:http/http.dart' as http;
 /// isn't cut short.
 const defaultRequestTimeout = Duration(seconds: 20);
 
+/// How long an answer may take that the API gives only once a slow step it
+/// bounds itself is done, as the desktop app waits for it (`requestLimits` in
+/// its `src/lib/api/api.ts`): a bucket checked, a transfer's buckets probed, a
+/// file deleted from its storage or read from it (30 s each), or an email sent
+/// (40 s).
+const slowAnswer = Duration(seconds: 60);
+
 // Bodies go out in pieces this big, so that progress, and the timeout, follow
 // what the socket takes.
 const _piece = 64 * 1024;
 
 /// Sends [request] on [client] and reads the whole answer.
 ///
-/// It fails with a [TimeoutException] when [timeout] passes without progress,
-/// and with an [http.RequestAbortedException] when [abortTrigger] completes
-/// first; either way the request is aborted where [client] supports it (the
-/// default one does). [onProgress] gets the bytes of the body sent so far, and
-/// their total; [onReceiveProgress] the bytes of the answer received so far,
-/// and its length, -1 when the answer doesn't say.
+/// It fails with a [TimeoutException] when [timeout] passes without progress
+/// ([answerTimeout] instead, where given, from the last of its body to the
+/// start of the answer), and with an [http.RequestAbortedException] when
+/// [abortTrigger] completes first; either way the request is aborted where
+/// [client] supports it (the default one does). [onProgress] gets the bytes of
+/// the body sent so far, and their total; [onReceiveProgress] the bytes of the
+/// answer received so far, and its length, -1 when the answer doesn't say.
 Future<http.Response> sendWithin(
   http.Client client,
   http.BaseRequest request, {
   required Duration timeout,
+  Duration? answerTimeout,
   Future<void>? abortTrigger,
   void Function(int sent, int total)? onProgress,
   void Function(int received, int total)? onReceiveProgress,
@@ -36,26 +45,29 @@ Future<http.Response> sendWithin(
     if (!stop.isCompleted) stop.complete(reason);
   }
 
+  final body = request.finalize();
+  final total = request.contentLength ?? -1;
+  var sent = 0;
+  var answered = false;
   Timer? idle;
   var finished = false;
   void alive() {
     if (finished) return;
     idle?.cancel();
+    final wait =
+        sent >= total && !answered ? answerTimeout ?? timeout : timeout;
     idle = Timer(
-        timeout,
+        wait,
         () => stopWith(TimeoutException(
             'No progress on ${request.method} ${request.url.path} '
-            'for ${timeout.inMilliseconds} ms',
-            timeout)));
+            'for ${wait.inMilliseconds} ms',
+            wait)));
   }
 
   abortTrigger?.then((_) => stopWith(http.RequestAbortedException(request.url)),
       onError: (Object _) =>
           stopWith(http.RequestAbortedException(request.url)));
 
-  final body = request.finalize();
-  final total = request.contentLength ?? -1;
-  var sent = 0;
   final sending = _Sending(
       request,
       _inPieces(body, (bytes) {
@@ -68,7 +80,10 @@ Future<http.Response> sendWithin(
   alive();
   try {
     return await Future.any([
-      _exchange(client, sending, alive, onReceiveProgress),
+      _exchange(client, sending, () {
+        answered = true;
+        alive();
+      }, onReceiveProgress),
       stop.future.then<http.Response>((reason) => throw reason),
     ]);
   } on http.RequestAbortedException {

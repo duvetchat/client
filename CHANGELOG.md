@@ -46,6 +46,14 @@
     with `onFavouriteAdd` and `onFavouriteRemove` on `GatewayEvents`. They go
     to every session of the user, and neither comes when a favourite's emoji or
     sticker is renamed or deleted.
+- **How a user's mention looks** (duvetchat/client#86, duvetchat/api#503):
+  `mentionStyle` on `GatewayUser`, READY's own among them, `ConversationUser`,
+  `UserMeResult`, `UserUpdateEvent` and `ConversationMemberAddEvent` is a
+  `MentionStyle`, its `colors` (one, or a gradient's stops, each `#rrggbb`) and
+  the `emoji` patterned over them, or null for the client's own look, and from
+  an API or a gateway from before it.
+  `updateUser(mentionStyle:)` sets it whole and `clearMentionStyle` clears it;
+  a class that overrides `updateUser` has to take both.
 
 ### Fixed
 

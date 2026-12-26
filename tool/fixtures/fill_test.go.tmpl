@@ -27,6 +27,12 @@ const (
 	partial
 )
 
+// rawFields is what a field the gateway passes on as the API cached it holds,
+// by its JSON name: its type there doesn't say.
+var rawFields = map[string]json.RawMessage{
+	"mention_style": json.RawMessage(`{"colors":["s-string"],"emoji":"s-string"}`),
+}
+
 func (v variant) String() string { return [...]string{"full", "nulls", "partial"}[v] }
 
 // fill gives every field of v a value, as variant says. A struct type inside
@@ -99,8 +105,12 @@ func fill(v reflect.Value, mode variant, depth int, within map[reflect.Type]bool
 		within[t] = true
 		defer delete(within, t)
 		for i := 0; i < v.NumField(); i++ {
-			if v.Field(i).CanSet() {
-				fill(v.Field(i), mode, depth, within)
+			if !v.Field(i).CanSet() {
+				continue
+			}
+			fill(v.Field(i), mode, depth, within)
+			if raw, ok := rawFields[t.Field(i).Tag.Get("json")]; ok && isFull && v.Field(i).Type() == reflect.TypeOf(raw) {
+				v.Field(i).Set(reflect.ValueOf(raw))
 			}
 		}
 	}

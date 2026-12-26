@@ -838,6 +838,30 @@ class Message {
 // User
 // ---------------------------------------------------------------------------
 
+/// How clients draw a user's `@mention` (duvetchat/api#503): what's behind their
+/// name, which each client draws in its own way, the name's color over it
+/// included.
+class MentionStyle {
+  /// One color for a solid background, and two or more for a gradient's stops,
+  /// in order and evenly spaced: [maxMentionColors] at most, each `#rrggbb`.
+  final List<String> colors;
+
+  /// The pattern over the background: a Unicode emoji or a custom emoji's ID.
+  /// Null for none.
+  final String? emoji;
+
+  const MentionStyle({required this.colors, this.emoji});
+
+  MentionStyle.fromJson(Map<String, dynamic> j)
+      : colors = [for (final color in j['colors'] as List) color as String],
+        emoji = j['emoji'] as String?;
+
+  Map<String, dynamic> toJson() => {'colors': colors, 'emoji': emoji};
+}
+
+MentionStyle? _mentionStyle(Object? style) =>
+    style == null ? null : MentionStyle.fromJson(style as Map<String, dynamic>);
+
 class GatewayUser {
   final String id;
   final String username;
@@ -855,6 +879,12 @@ class GatewayUser {
   /// and from an API from before custom statuses.
   final String? statusText;
   final String? statusEmoji;
+
+  /// How clients draw the user's `@mention`, null for the client's own look:
+  /// when they chose none, and from an API or a gateway from before mention
+  /// styles. A message's quote ([ReferencedMessage]) carries none.
+  final MentionStyle? mentionStyle;
+
   final int flags;
   final int badges;
   final bool isBot;
@@ -879,6 +909,7 @@ class GatewayUser {
     this.bio,
     this.statusText,
     this.statusEmoji,
+    this.mentionStyle,
     this.flags = 0,
     this.badges = 0,
     this.isBot = false,
@@ -899,6 +930,7 @@ class GatewayUser {
         bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
+        mentionStyle = _mentionStyle(j['mention_style']),
         flags = j['flags'] as int? ?? 0,
         badges = j['badges'] as int? ?? 0,
         isBot = j['is_bot'] as bool? ?? false,
@@ -1526,6 +1558,10 @@ class ConversationUser {
   /// [GatewayUser.statusEmoji] are.
   final String? statusText;
   final String? statusEmoji;
+
+  /// How their `@mention` looks, as [GatewayUser.mentionStyle] is.
+  final MentionStyle? mentionStyle;
+
   final int flags;
   final bool? emailVerified;
 
@@ -1548,6 +1584,7 @@ class ConversationUser {
     this.bio,
     this.statusText,
     this.statusEmoji,
+    this.mentionStyle,
     this.flags = 0,
     this.emailVerified,
     this.createdAt,
@@ -1566,6 +1603,7 @@ class ConversationUser {
         bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
+        mentionStyle = _mentionStyle(j['mention_style']),
         flags = j['flags'] as int? ?? 0,
         emailVerified = j['email_verified'] as bool?,
         createdAt = _parseDate(j['created_at']),
@@ -2615,6 +2653,10 @@ class UserUpdateEvent {
   final String? statusText;
   final String? statusEmoji;
 
+  /// How their `@mention` looks now, as [GatewayUser.mentionStyle] is: null
+  /// when they have no style.
+  final MentionStyle? mentionStyle;
+
   /// [GatewayUser.flags] and [GatewayUser.badges] as they are now. Null from
   /// an API that leaves them out, as before bios: the ones known then stay.
   final int? flags;
@@ -2628,6 +2670,7 @@ class UserUpdateEvent {
       this.bio,
       this.statusText,
       this.statusEmoji,
+      this.mentionStyle,
       this.flags,
       this.badges});
   UserUpdateEvent.fromJson(Map<String, dynamic> j)
@@ -2639,6 +2682,7 @@ class UserUpdateEvent {
         bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
+        mentionStyle = _mentionStyle(j['mention_style']),
         flags = j['flags'] as int?,
         badges = j['badges'] as int?;
 }
@@ -3219,6 +3263,9 @@ class ConversationMemberAddEvent {
   final UserStatus? statusId;
   final GatewayUser? user;
 
+  /// How the added member's `@mention` looks, as [GatewayUser.mentionStyle] is.
+  final MentionStyle? mentionStyle;
+
   /// The platforms the added member is connected on, with their status. Null
   /// while they're offline, and from an API before client statuses.
   final ClientStatus? clientStatus;
@@ -3232,6 +3279,7 @@ class ConversationMemberAddEvent {
     this.banner,
     this.statusId,
     this.user,
+    this.mentionStyle,
     this.clientStatus,
   });
   ConversationMemberAddEvent.fromJson(Map<String, dynamic> j)
@@ -3249,6 +3297,7 @@ class ConversationMemberAddEvent {
         user = j['user'] != null
             ? GatewayUser.fromJson(j['user'] as Map<String, dynamic>)
             : null,
+        mentionStyle = _mentionStyle(j['mention_style']),
         clientStatus = _clientStatus(j['client_status']);
 }
 
@@ -3300,6 +3349,11 @@ class UserMeResult {
   /// [GatewayUser.statusEmoji] are: what [RestMethods.updateUser] sets.
   final String? statusText;
   final String? statusEmoji;
+
+  /// How their `@mention` looks, as [GatewayUser.mentionStyle] is: what
+  /// [RestMethods.updateUser] sets.
+  final MentionStyle? mentionStyle;
+
   final int flags;
   final int badges;
   final bool isBot;
@@ -3322,6 +3376,7 @@ class UserMeResult {
     this.bio,
     this.statusText,
     this.statusEmoji,
+    this.mentionStyle,
     this.flags = 0,
     this.badges = 0,
     this.isBot = false,
@@ -3342,6 +3397,7 @@ class UserMeResult {
         bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
+        mentionStyle = _mentionStyle(j['mention_style']),
         flags = j['flags'] as int? ?? 0,
         badges = j['badges'] as int? ?? 0,
         isBot = j['is_bot'] as bool? ?? false,

@@ -454,6 +454,34 @@ void main() {
       expect(c.sent, isEmpty);
     });
 
+    test('forwardMessage names the message, with its nonce and nothing else',
+        () async {
+      final c = _client((_) => {
+            ..._message,
+            'forwarded_from': {
+              'message_id': 'm0',
+              'room_id': 'r0',
+              'space_id': 's0',
+              'author_id': null,
+            },
+          });
+      final forward = await c.api
+          .forwardMessage('r1', fromRoomId: 'r0', messageId: 'm0', nonce: 'n1');
+      await c.api.forwardMessage('r1', fromRoomId: 'r0', messageId: 'm0');
+      expect((c.sent[0].method, c.sent[0].path),
+          ('POST', '/api/rooms/r1/messages'));
+      // Any content, an empty one aside, is a 400 from the API.
+      expect(c.sent[0].json, {
+        'forward': {'room_id': 'r0', 'message_id': 'm0'},
+        'nonce': 'n1',
+      });
+      expect(c.sent[1].json, {
+        'forward': {'room_id': 'r0', 'message_id': 'm0'},
+      });
+      expect((forward.forwardedFrom!.messageId, forward.forwardedFrom!.spaceId),
+          ('m0', 's0'));
+    });
+
     test('a reply that doesn\'t mention its author: allowed_mentions',
         () async {
       final dir = Directory.systemTemp.createTempSync('duvet_test');
@@ -1431,6 +1459,35 @@ void main() {
       });
     });
 
+    test('getCallHistory pages by message ID, 50 at a time unless told',
+        () async {
+      final notice = {
+        ...dm,
+        'content': null,
+        'type': 3,
+        'call': {
+          'participants': ['u1', 'u2'],
+          'started_at': _time,
+          'ended_at': _time,
+        },
+      };
+      final c = _client((_) => [notice]);
+      final calls = await c.api.getCallHistory();
+      await c.api.getCallHistory(before: calls.last.id, limit: 100);
+      expect((c.sent[0].method, c.sent[0].path),
+          ('GET', '/api/users/@me/calls'));
+      expect(c.sent[0].query, {
+        'limit': ['50'],
+      });
+      expect(c.sent[1].query, {
+        'limit': ['100'],
+        'before': ['d1'],
+      });
+      final call = calls.single;
+      expect((call.type, call.conversationId), (MessageType.call, 'c1'));
+      expect(call.call!.participants, ['u1', 'u2']);
+    });
+
     test('a message\'s thread', () async {
       final c = _client((_) => [
             dm,
@@ -1744,7 +1801,7 @@ void main() {
       expect(c.sent[8].json, {'status_emoji': ''});
     });
 
-    test('setStatus chooses online or do not disturb', () async {
+    test('setStatus chooses any status but offline', () async {
       final c = _client((_) => {
             'id': 'u1',
             'username': 'me',
@@ -1761,11 +1818,17 @@ void main() {
       expect(c.sent[0].json, {'status': 2});
       expect(c.sent[1].json, {'status': 1});
       expect(me.status, UserStatus.dnd);
+      await c.api.setStatus(UserStatus.idle);
+      await c.api.setStatus(UserStatus.invisible);
+      expect(c.sent[2].json, {'status': 3});
+      expect(c.sent[3].json, {'status': 4});
 
-      // Offline isn't a choice: nothing is sent.
-      await expectLater(
-          c.api.setStatus(UserStatus.offline), throwsArgumentError);
-      expect(c.sent, hasLength(2));
+      // Offline isn't a choice, nor a status the API doesn't have: nothing is
+      // sent.
+      for (final status in [UserStatus.offline, const UserStatus(5)]) {
+        await expectLater(c.api.setStatus(status), throwsArgumentError);
+      }
+      expect(c.sent, hasLength(4));
     });
 
     test('setStatus: a bot\'s refusal keeps its status and body', () async {

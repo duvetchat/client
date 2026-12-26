@@ -3465,8 +3465,15 @@ void main() {
           MockClient.streaming((request, _) async => http.StreamedResponse(
               Stream.fromFuture(Completer<List<int>>().future), 200)),
           requestTimeout: const Duration(milliseconds: 100));
-      await expectLater(E2eApi(api).signedFile('/attachments/a1?sig=x&exp=9'),
-          throwsA(isA<TimeoutException>()));
+      // Its minute passes a thousand times faster.
+      await runZoned(
+          () => expectLater(
+              E2eApi(api).signedFile('/attachments/a1?sig=x&exp=9'),
+              throwsA(isA<TimeoutException>().having((e) => e.duration,
+                  'duration', const Duration(minutes: 1)))),
+          zoneSpecification: ZoneSpecification(
+              createTimer: (self, parent, zone, duration, f) =>
+                  parent.createTimer(zone, duration ~/ 1000, f)));
     });
   });
 }

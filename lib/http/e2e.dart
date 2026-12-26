@@ -466,7 +466,9 @@ class E2eApi {
   /// `X-Session-Token`, `X-Duvet-Client` or cookie: a redirect would carry
   /// them to the storage's host. [onProgress] gets the bytes received so far
   /// and their total, -1 when the answer doesn't say; it fails with a
-  /// [TimeoutException] when `requestTimeout` passes without progress.
+  /// [TimeoutException] when a minute (`requestTimeout` when longer) passes
+  /// without progress, as the API gives the storage it reads the file from
+  /// 30 s.
   /// A refusal (a signature expired) is a [DuvetApiException], never a
   /// [DuvetAuthException]: it says nothing of the session.
   Future<Uint8List> signedFile(String url,
@@ -477,7 +479,8 @@ class E2eApi {
             '${router.api}/')
         .resolve(url);
     final response = await sendWithin(api.client, http.Request('GET', target),
-        timeout: api.requestTimeout,
+        timeout:
+            api.requestTimeout > slowAnswer ? api.requestTimeout : slowAnswer,
         abortTrigger: abortTrigger,
         onReceiveProgress: onProgress);
     if (response.statusCode < 200 || response.statusCode >= 300) {

@@ -145,6 +145,23 @@ final class NotificationTarget extends EnumLike<int, NotificationTarget> {
   const NotificationTarget(super.value);
 }
 
+/// What a [Favourite] is, and so what its [Favourite.target] names.
+final class FavouriteKind extends EnumLike<int, FavouriteKind> {
+  /// A Unicode emoji: the emoji itself, in its fully-qualified form.
+  static const unicodeEmoji = FavouriteKind(0);
+
+  /// A custom emoji: its ID ([SpaceEmoji.id]).
+  static const customEmoji = FavouriteKind(1);
+
+  /// A space's sticker: its own ID ([SpaceSticker.id]), not the
+  /// [SpaceSticker.attachmentId] messages name it by.
+  static const sticker = FavouriteKind(2);
+
+  /// A default sticker: its `<pack>/<sticker>` ([DefaultSticker.id]).
+  static const defaultSticker = FavouriteKind(3);
+  const FavouriteKind(super.value);
+}
+
 // ---------------------------------------------------------------------------
 // Embed models
 // ---------------------------------------------------------------------------
@@ -821,6 +838,30 @@ class Message {
 // User
 // ---------------------------------------------------------------------------
 
+/// How clients draw a user's `@mention` (duvetchat/api#503): what's behind their
+/// name, which each client draws in its own way, the name's color over it
+/// included.
+class MentionStyle {
+  /// One color for a solid background, and two or more for a gradient's stops,
+  /// in order and evenly spaced: [maxMentionColors] at most, each `#rrggbb`.
+  final List<String> colors;
+
+  /// The pattern over the background: a Unicode emoji or a custom emoji's ID.
+  /// Null for none.
+  final String? emoji;
+
+  const MentionStyle({required this.colors, this.emoji});
+
+  MentionStyle.fromJson(Map<String, dynamic> j)
+      : colors = [for (final color in j['colors'] as List) color as String],
+        emoji = j['emoji'] as String?;
+
+  Map<String, dynamic> toJson() => {'colors': colors, 'emoji': emoji};
+}
+
+MentionStyle? _mentionStyle(Object? style) =>
+    style == null ? null : MentionStyle.fromJson(style as Map<String, dynamic>);
+
 class GatewayUser {
   final String id;
   final String username;
@@ -838,6 +879,12 @@ class GatewayUser {
   /// and from an API from before custom statuses.
   final String? statusText;
   final String? statusEmoji;
+
+  /// How clients draw the user's `@mention`, null for the client's own look:
+  /// when they chose none, and from an API or a gateway from before mention
+  /// styles. A message's quote ([ReferencedMessage]) carries none.
+  final MentionStyle? mentionStyle;
+
   final int flags;
   final int badges;
   final bool isBot;
@@ -862,6 +909,7 @@ class GatewayUser {
     this.bio,
     this.statusText,
     this.statusEmoji,
+    this.mentionStyle,
     this.flags = 0,
     this.badges = 0,
     this.isBot = false,
@@ -882,6 +930,7 @@ class GatewayUser {
         bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
+        mentionStyle = _mentionStyle(j['mention_style']),
         flags = j['flags'] as int? ?? 0,
         badges = j['badges'] as int? ?? 0,
         isBot = j['is_bot'] as bool? ?? false,
@@ -1440,6 +1489,48 @@ class DefaultStickerManifest {
 }
 
 // ---------------------------------------------------------------------------
+// Favourites
+// ---------------------------------------------------------------------------
+
+/// An emoji or a sticker the user keeps at hand, on their account:
+/// [RestMethods.getFavourites] lists theirs, and FAVOURITE_ADD carries one. A
+/// user has each [kind] and [target] once, until they remove it.
+class Favourite {
+  final FavouriteKind kind;
+
+  /// Which one, as its [kind] names it.
+  final String target;
+
+  /// When the user added it.
+  final DateTime createdAt;
+
+  /// The custom emoji of a [FavouriteKind.customEmoji] as it is now, and the
+  /// sticker of a [FavouriteKind.sticker], whatever space it's of: the user may
+  /// have left it, and then can't send the sticker. Null once it's deleted, and
+  /// for the other kinds.
+  final SpaceEmoji? emoji;
+  final SpaceSticker? sticker;
+
+  const Favourite(
+      {required this.kind,
+      required this.target,
+      required this.createdAt,
+      this.emoji,
+      this.sticker});
+
+  Favourite.fromJson(Map<String, dynamic> j)
+      : kind = FavouriteKind(j['kind'] as int),
+        target = j['target'] as String,
+        createdAt = DateTime.parse(j['created_at'] as String),
+        emoji = j['emoji'] != null
+            ? SpaceEmoji.fromJson(j['emoji'] as Map<String, dynamic>)
+            : null,
+        sticker = j['sticker'] != null
+            ? SpaceSticker.fromJson(j['sticker'] as Map<String, dynamic>)
+            : null;
+}
+
+// ---------------------------------------------------------------------------
 // Conversations / DMs
 // ---------------------------------------------------------------------------
 
@@ -1467,6 +1558,10 @@ class ConversationUser {
   /// [GatewayUser.statusEmoji] are.
   final String? statusText;
   final String? statusEmoji;
+
+  /// How their `@mention` looks, as [GatewayUser.mentionStyle] is.
+  final MentionStyle? mentionStyle;
+
   final int flags;
   final bool? emailVerified;
 
@@ -1489,6 +1584,7 @@ class ConversationUser {
     this.bio,
     this.statusText,
     this.statusEmoji,
+    this.mentionStyle,
     this.flags = 0,
     this.emailVerified,
     this.createdAt,
@@ -1507,6 +1603,7 @@ class ConversationUser {
         bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
+        mentionStyle = _mentionStyle(j['mention_style']),
         flags = j['flags'] as int? ?? 0,
         emailVerified = j['email_verified'] as bool?,
         createdAt = _parseDate(j['created_at']),
@@ -2556,6 +2653,10 @@ class UserUpdateEvent {
   final String? statusText;
   final String? statusEmoji;
 
+  /// How their `@mention` looks now, as [GatewayUser.mentionStyle] is: null
+  /// when they have no style.
+  final MentionStyle? mentionStyle;
+
   /// [GatewayUser.flags] and [GatewayUser.badges] as they are now. Null from
   /// an API that leaves them out, as before bios: the ones known then stay.
   final int? flags;
@@ -2569,6 +2670,7 @@ class UserUpdateEvent {
       this.bio,
       this.statusText,
       this.statusEmoji,
+      this.mentionStyle,
       this.flags,
       this.badges});
   UserUpdateEvent.fromJson(Map<String, dynamic> j)
@@ -2580,6 +2682,7 @@ class UserUpdateEvent {
         bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
+        mentionStyle = _mentionStyle(j['mention_style']),
         flags = j['flags'] as int?,
         badges = j['badges'] as int?;
 }
@@ -2895,6 +2998,18 @@ class NotificationSettingsUpdateEvent {
             j['level'] != null ? NotificationLevel(j['level'] as int) : null;
 }
 
+/// FAVOURITE_REMOVE's data: the favourite the user removed, by its [kind] and
+/// its [target], written as [Favourite.target] had it.
+class FavouriteRemoveEvent {
+  final FavouriteKind kind;
+  final String target;
+
+  const FavouriteRemoveEvent({required this.kind, required this.target});
+  FavouriteRemoveEvent.fromJson(Map<String, dynamic> j)
+      : kind = FavouriteKind(j['kind'] as int),
+        target = j['target'] as String;
+}
+
 /// SPACE_BAN_REMOVE: a user's ban from a space was lifted, and they can join
 /// it again.
 class SpaceBanRemoveEvent {
@@ -3148,6 +3263,9 @@ class ConversationMemberAddEvent {
   final UserStatus? statusId;
   final GatewayUser? user;
 
+  /// How the added member's `@mention` looks, as [GatewayUser.mentionStyle] is.
+  final MentionStyle? mentionStyle;
+
   /// The platforms the added member is connected on, with their status. Null
   /// while they're offline, and from an API before client statuses.
   final ClientStatus? clientStatus;
@@ -3161,6 +3279,7 @@ class ConversationMemberAddEvent {
     this.banner,
     this.statusId,
     this.user,
+    this.mentionStyle,
     this.clientStatus,
   });
   ConversationMemberAddEvent.fromJson(Map<String, dynamic> j)
@@ -3178,6 +3297,7 @@ class ConversationMemberAddEvent {
         user = j['user'] != null
             ? GatewayUser.fromJson(j['user'] as Map<String, dynamic>)
             : null,
+        mentionStyle = _mentionStyle(j['mention_style']),
         clientStatus = _clientStatus(j['client_status']);
 }
 
@@ -3229,6 +3349,11 @@ class UserMeResult {
   /// [GatewayUser.statusEmoji] are: what [RestMethods.updateUser] sets.
   final String? statusText;
   final String? statusEmoji;
+
+  /// How their `@mention` looks, as [GatewayUser.mentionStyle] is: what
+  /// [RestMethods.updateUser] sets.
+  final MentionStyle? mentionStyle;
+
   final int flags;
   final int badges;
   final bool isBot;
@@ -3251,6 +3376,7 @@ class UserMeResult {
     this.bio,
     this.statusText,
     this.statusEmoji,
+    this.mentionStyle,
     this.flags = 0,
     this.badges = 0,
     this.isBot = false,
@@ -3271,6 +3397,7 @@ class UserMeResult {
         bio = j['bio'] as String?,
         statusText = j['status_text'] as String?,
         statusEmoji = j['status_emoji'] as String?,
+        mentionStyle = _mentionStyle(j['mention_style']),
         flags = j['flags'] as int? ?? 0,
         badges = j['badges'] as int? ?? 0,
         isBot = j['is_bot'] as bool? ?? false,
@@ -3473,6 +3600,20 @@ class SpaceBanRemovedEvent extends GatewayEventPayload {
 class NotificationSettingsUpdatedEvent extends GatewayEventPayload {
   final NotificationSettingsUpdateEvent data;
   const NotificationSettingsUpdatedEvent(this.data);
+}
+
+/// FAVOURITE_ADD: the user added a favourite, the last of their list, on every
+/// session of theirs.
+class FavouriteAddedEvent extends GatewayEventPayload {
+  final Favourite data;
+  const FavouriteAddedEvent(this.data);
+}
+
+/// FAVOURITE_REMOVE: the user removed a favourite, on every session of theirs.
+/// Neither event comes when its emoji or sticker is renamed or deleted.
+class FavouriteRemovedEvent extends GatewayEventPayload {
+  final FavouriteRemoveEvent data;
+  const FavouriteRemovedEvent(this.data);
 }
 
 class GuildMemberAddedEvent extends GatewayEventPayload {

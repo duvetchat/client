@@ -110,7 +110,7 @@ const _quick = {
   'methods': '''
     acceptFriendRequest acceptTeamInvite ackConversation ackRoom
     activateMyBucket activateSpaceBucket addBotToSpace addConversationReaction
-    addRoomReaction assignRoleToMember banUser cancelMyTransfer
+    addFavourite addRoomReaction assignRoleToMember banUser cancelMyTransfer
     cancelSpaceTransfer changeEmail clearNotificationLevel createApplication
     createBot createCommand createDM createEmoji createGroup createRole
     createRoom createRoomInvite createSpace createSticker createTeam
@@ -120,31 +120,31 @@ const _quick = {
     deleteRoomOverwrite deleteSpace deleteSticker deleteTeam deleteWebhook
     fetchDefaultSticker forwardMessage getBotUser getCallHistory getCommand
     getConversationMessageThread getConversationPins getConversations
-    getDirectMessageById getDirectMessages getDirectMessagesAfter getFriends
-    getInvite getMentionCounts getMessageById getMessages getMessagesAfter
-    getMessageThread getMyAttachments getMyBuckets getMyStorageStatus
-    getMyTransfer getMyTransferFiles getMyTransfers getNotificationSettings
-    getPendingRequests getRoomPins getSentRequests getSpaceAttachments
-    getSpaceBans getSpaceBuckets getSpaceCommands getSpaceMembers
-    getSpaceStorageUsed getSpaceTransfer getSpaceTransferFiles
+    getDirectMessageById getDirectMessages getDirectMessagesAfter getFavourites
+    getFriends getInvite getMentionCounts getMessageById getMessages
+    getMessagesAfter getMessageThread getMyAttachments getMyBuckets
+    getMyStorageStatus getMyTransfer getMyTransferFiles getMyTransfers
+    getNotificationSettings getPendingRequests getRoomPins getSentRequests
+    getSpaceAttachments getSpaceBans getSpaceBuckets getSpaceCommands
+    getSpaceMembers getSpaceStorageUsed getSpaceTransfer getSpaceTransferFiles
     getSpaceTransfers inviteToTeam joinInvite kickMember leaveConversation
     leaveSpace listApplications listCommands listDefaultStickers listEmojis
-    listMyEmojis listMyStickers listMyTeamInvites listSpaceInvites
-    listStickers listTeamMembers listTeams listWebhooks me overwriteCommands
-    pinConversationMessage pinRoomMessage rejectFriendRequest
-    removeBotFromSpace removeConversationReaction removeRoleFromMember
-    removeRoomReaction removeTeamMember renewSession resetBotToken
-    resetPassword resetWebhookToken resignAttachment revokeInvite
-    searchConversationMessages searchSpaceMessages sendCommandInteraction
-    sendComponentInteraction sendConversationRecording sendConversationTyping
-    sendFriendRequest sendMessage sendRecordingIndicator sendTypingIndicator
-    sendVoiceNote setMemberVoice setNotificationLevel setPushRegistration
-    setStatus submitModal transferSpaceOwnership transferTeamOwnership
-    unbanUser unfriend unpinConversationMessage unpinRoomMessage
-    updateApplication updateBot updateCommand updateConversation updateEmoji
-    updateMessage updateRole updateRoom updateSpace updateSticker updateTeam
-    updateUser updateUserFlagsBadges updateWebhook uploadProfileImage
-    upsertRoomOverwrite useCommand useComponent verifyEmail''',
+    listMyEmojis listMyStickers listMyTeamInvites listSpaceInvites listStickers
+    listTeamMembers listTeams listWebhooks me overwriteCommands
+    pinConversationMessage pinRoomMessage rejectFriendRequest removeBotFromSpace
+    removeConversationReaction removeFavourite removeRoleFromMember
+    removeRoomReaction removeTeamMember renewSession resetBotToken resetPassword
+    resetWebhookToken resignAttachment revokeInvite searchConversationMessages
+    searchSpaceMessages sendCommandInteraction sendComponentInteraction
+    sendConversationRecording sendConversationTyping sendFriendRequest
+    sendMessage sendRecordingIndicator sendTypingIndicator sendVoiceNote
+    setMemberVoice setNotificationLevel setPushRegistration setStatus
+    submitModal transferSpaceOwnership transferTeamOwnership unbanUser unfriend
+    unpinConversationMessage unpinRoomMessage updateApplication updateBot
+    updateCommand updateConversation updateEmoji updateMessage updateRole
+    updateRoom updateSpace updateSticker updateTeam updateUser
+    updateUserFlagsBadges updateWebhook uploadProfileImage upsertRoomOverwrite
+    useCommand useComponent verifyEmail''',
   'rest': '''
     logIn logout refreshSession renewSession''',
   'e2e': '''
